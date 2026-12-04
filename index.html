@@ -15,24 +15,33 @@
     <div class="brand"><img class="logo" src="docs/icon.svg" alt=""> ERD Studio</div>
     <input id="search" type="search" placeholder="Dokumente durchsuchen">
   </header>
-  <div class="dash-body">
-  <aside class="dash-side">
-    <div class="side-item" id="allDocs" data-folder=""><span class="ico">🗂</span><span class="fname">Alle Dokumente</span><span class="cnt"></span></div>
-    <div class="side-head">Ordner <button data-fact="new" title="Neuer Ordner">+</button></div>
-    <div id="folderList"></div>
-    <p class="muted small side-tip">Tipp: Dokumente einfach auf einen Ordner ziehen.</p>
-  </aside>
   <main class="dash-main">
-    <h2>Neu erstellen</h2>
-    <div class="new-row">
-      <button class="new-card" data-new="blank"><span class="big">+</span>Leeres ERD</button>
-      <button class="new-card" data-new="example"><span class="big">▦</span>Beispiel: Schule</button>
-      <button class="new-card" data-new="import"><span class="big">⇪</span>JSON importieren</button>
+    <div class="dash-head">
+      <nav class="crumbs" id="crumbs"></nav>
+      <div class="dash-tools">
+        <button class="btn" data-dnew="folder">Neuer Ordner</button>
+        <button class="btn" data-dnew="import">Importieren</button>
+        <button class="btn" data-dnew="example">Beispiel: Schule</button>
+        <button class="btn primary" data-dnew="blank">+ Neues ERD</button>
+      </div>
     </div>
-    <h2 id="gridTitle">Alle Dokumente</h2>
+    <section id="folderSec">
+      <h2>Ordner</h2>
+      <div id="folderGrid" class="fgrid"></div>
+    </section>
+    <h2 id="docHead">Dokumente</h2>
     <div id="docGrid" class="grid"></div>
   </main>
-  </div>
+</div>
+
+<!-- Eigener Dialog statt prompt()/confirm(), die manche Browser blockieren -->
+<div id="modal" hidden>
+  <form class="mbox" id="mform">
+    <h3 id="mtitle"></h3>
+    <p id="mtext" class="muted"></p>
+    <input id="minput" maxlength="80" autocomplete="off">
+    <div class="mbtns"><button type="button" class="btn" id="mcancel">Abbrechen</button><button type="submit" class="btn primary" id="mok">OK</button></div>
+  </form>
 </div>
 
 <!-- ===== Editor ===== -->

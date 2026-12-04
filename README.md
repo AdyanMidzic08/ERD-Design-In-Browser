@@ -15,7 +15,7 @@ A browser-based ERD editor for practicing database design: draw tables, connect 
 ## Features
 
 - Unlimited diagrams, saved automatically in your browser (localStorage)
-- Folders to organize your diagrams (move via button or drag & drop)
+- Folders to organize your diagrams: create, rename, delete and move documents via the ⋯ menu or drag & drop
 - Tables with PK/FK markers, attribute names and data types
 - Crow's foot notation: exactly one, zero or one, one or many, zero or many
 - Right-click menus to insert, delete, duplicate and reorder rows and to set keys

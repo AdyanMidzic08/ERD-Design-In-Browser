@@ -71,7 +71,7 @@ const Folders = {
   };
 
   // ---------- Menüs ----------
-  E.closeMenus = () => { document.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open')); E.closeCtx && E.closeCtx(); movePop.hidden = true; };
+  E.closeMenus = () => { document.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open')); E.closeCtx && E.closeCtx(); pop.hidden = true; };
   document.addEventListener('click', e => {
     const mb = e.target.closest('.menu > button');
     if (mb) {
@@ -81,7 +81,7 @@ const Folders = {
     }
     const a = e.target.closest('[data-act]');
     if (a) { E.closeMenus(); E.editorAct(a.dataset.act); return; }
-    if (!e.target.closest('.menu, .ctx, [data-dact=move]')) E.closeMenus();
+    if (!e.target.closest('.menu, .ctx, [data-more]')) E.closeMenus();
   });
   // Menüleiste: bei offenem Menü wechselt Hover das Menü (wie in Desktop-Apps)
   document.querySelectorAll('.menu').forEach(m => m.addEventListener('mouseenter', () => {
@@ -95,98 +95,148 @@ const Folders = {
   });
 
   // ---------- Übersicht ----------
-  let cur = null; // aktuell geöffneter Ordner (null = alle Dokumente)
-  const movePop = document.createElement('div');
-  movePop.className = 'drop ctx'; movePop.hidden = true; document.body.appendChild(movePop);
+  let cur = null; // geöffneter Ordner (null = Hauptebene „Meine Dokumente“)
+  const pop = document.createElement('div');
+  pop.className = 'drop ctx'; pop.hidden = true; document.body.appendChild(pop);
   const ago = t => new Date(t).toLocaleString('de-AT', { dateStyle: 'medium', timeStyle: 'short' });
   const goFolder = id => { location.hash = id ? '#/f/' + id : ''; };
+  const FICON = '<svg class="ficon" viewBox="0 0 24 24"><path d="M2.5 6.5a2 2 0 0 1 2-2h4.3l2 2h8.7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#f9a66c"/><path d="M2.5 9.5h19v8a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#f26b21"/></svg>';
+  const plural = n => n === 1 ? '1 Dokument' : n + ' Dokumente';
+
+  // Dialog: ask({title, text, value}) -> Promise<string|null>; ohne value nur Bestätigung -> Promise<boolean>
+  function ask({ title, text = '', value = null, ok = 'OK', danger = false }) {
+    return new Promise(res => {
+      const m = $('#modal'), inp = $('#minput'), okB = $('#mok');
+      $('#mtitle').textContent = title; $('#mtext').textContent = text; $('#mtext').hidden = !text;
+      inp.hidden = value === null; inp.value = value ?? '';
+      okB.textContent = ok; okB.classList.toggle('danger', danger);
+      m.hidden = false; (value === null ? okB : inp).focus(); inp.select();
+      const done = r => { m.hidden = true; $('#mform').onsubmit = $('#mcancel').onclick = m.onmousedown = m.onkeydown = null; res(r); };
+      $('#mform').onsubmit = e => { e.preventDefault(); if (value === null) done(true); else if (inp.value.trim()) done(inp.value.trim()); else inp.focus(); };
+      $('#mcancel').onclick = () => done(value === null ? false : null);
+      m.onmousedown = e => { if (e.target === m) done(value === null ? false : null); };
+      m.onkeydown = e => { if (e.key === 'Escape') done(value === null ? false : null); };
+    });
+  }
+
+  async function newFolder() {
+    const n = await ask({ title: 'Neuer Ordner', value: '', ok: 'Erstellen' });
+    return n ? Folders.create(n) : null;
+  }
+  async function renameFolder(f) { const n = await ask({ title: 'Ordner umbenennen', value: f.name, ok: 'Speichern' }); if (n) { Folders.rename(f.id, n); renderDash(); } }
+  async function deleteFolder(f, cnt) {
+    const ok = await ask({ title: `Ordner „${f.name}“ löschen?`, ok: 'Löschen', danger: true,
+      text: cnt ? `${plural(cnt)} darin ${cnt === 1 ? 'wird' : 'werden'} nicht gelöscht, sondern nach „Meine Dokumente“ verschoben.` : 'Der Ordner ist leer.' });
+    if (!ok) return;
+    Folders.remove(f.id);
+    if (cur === f.id) goFolder(null); else renderDash();
+  }
+  function moveDoc(id, folder) { const d = Store.get(id); if (d && d.folder !== folder) { d.folder = folder; Store.save(d); } renderDash(); }
+
+  // Kleines Popup-Menü an einem Button. items: [label, fn, {danger, cur}] | '-' | 'Titel'
+  function openPop(btn, items) {
+    pop.fns = [];
+    pop.innerHTML = items.map(x => {
+      if (x === '-') return '<hr>';
+      if (typeof x === 'string') return `<div class="pop-title">${E.esc(x)}</div>`;
+      pop.fns.push(x[1]);
+      const o = x[2] || {};
+      return `<button data-n="${pop.fns.length - 1}" class="${o.danger ? 'danger' : ''}${o.cur ? ' cur' : ''}">${E.esc(x[0])}</button>`;
+    }).join('');
+    pop.hidden = false;
+    const r = btn.getBoundingClientRect();
+    pop.style.left = Math.max(6, Math.min(r.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 6)) + 'px';
+    pop.style.top = (r.bottom + 4 + pop.offsetHeight > innerHeight ? Math.max(6, r.top - pop.offsetHeight - 4) : r.bottom + 4) + 'px';
+  }
+  pop.addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) { pop.hidden = true; pop.fns[b.dataset.n](); } });
+
+  function folderMenu(btn, f, cnt) {
+    openPop(btn, [['Öffnen', () => goFolder(f.id)], ['Umbenennen', () => renameFolder(f)], '-', ['Ordner löschen', () => deleteFolder(f, cnt), { danger: true }]]);
+  }
+  function docMenu(btn, d) {
+    const folders = Folders.list();
+    openPop(btn, [
+      ['Öffnen', () => { location.hash = '#/d/' + d.id; }],
+      ['Umbenennen', async () => { const n = await ask({ title: 'Dokument umbenennen', value: d.name, ok: 'Speichern' }); if (n) { d.name = n; Store.save(d); renderDash(); } }],
+      ['Duplizieren', () => { Store.create(Object.assign({}, d, { name: d.name + ' (Kopie)' })); renderDash(); }],
+      '-', 'Verschieben nach',
+      ['Meine Dokumente (kein Ordner)', () => moveDoc(d.id, null), { cur: !d.folder }],
+      ...folders.map(f => [f.name, () => moveDoc(d.id, f.id), { cur: d.folder === f.id }]),
+      ['+ Neuer Ordner …', async () => { const f = await newFolder(); if (f) moveDoc(d.id, f.id); }],
+      '-',
+      ['Löschen', async () => { if (await ask({ title: `„${d.name}“ löschen?`, text: 'Das kann nicht rückgängig gemacht werden.', ok: 'Löschen', danger: true })) { Store.remove(d.id); renderDash(); } }, { danger: true }],
+    ]);
+  }
 
   function renderDash() {
     const q = $('#search').value.trim().toLowerCase(), folders = Folders.list(), all = Store.list();
-    const fname = id => (folders.find(f => f.id === id) || {}).name;
-    if (cur && !fname(cur)) cur = null;
+    const folder = folders.find(f => f.id === cur);
+    if (cur && !folder) cur = null;
     const count = id => all.filter(d => d.folder === id).length;
-    $('#folderList').innerHTML = folders.map(f => `<div class="side-item${cur === f.id ? ' on' : ''}" data-folder="${f.id}">
-        <span class="ico">📁</span><span class="fname">${E.esc(f.name)}</span><span class="cnt">${count(f.id)}</span>
-        <span class="fact"><button data-fact="rename" title="Umbenennen">✎</button><button data-fact="delete" title="Ordner löschen">🗑</button></span></div>`).join('')
-      || '<p class="muted small side-empty">Noch keine Ordner</p>';
-    $('#allDocs').classList.toggle('on', !cur);
-    $('#allDocs .cnt').textContent = all.length;
-    $('#gridTitle').textContent = cur ? fname(cur) : 'Alle Dokumente';
-    const docs = all.filter(d => (!cur || d.folder === cur) && d.name.toLowerCase().includes(q));
+    const fname = id => (folders.find(f => f.id === id) || {}).name;
+    // Brotkrümel; „Meine Dokumente“ ist auch Ablagefläche, um Dokumente aus einem Ordner zu holen
+    $('#crumbs').innerHTML = `<a class="crumb dropzone${cur ? '' : ' here'}" data-folder="" href="#">Meine Dokumente</a>`
+      + (folder ? `<span class="sep-crumb">›</span><span class="crumb here">${FICON}${E.esc(folder.name)}</span><button class="more" data-more="curfolder" title="Ordner-Aktionen">⋯</button>` : '');
+    // Ordner nur auf der Hauptebene (keine Unterordner)
+    $('#folderSec').hidden = !!cur || !!q;
+    $('.dash-tools [data-dnew=folder]').hidden = !!cur; // keine Unterordner
+    $('#folderGrid').innerHTML = folders.map(f => `<div class="fcard dropzone" data-folder="${f.id}" title="Öffnen – oder Dokument hierher ziehen">
+        ${FICON}<div class="fmeta"><div class="name">${E.esc(f.name)}</div><div class="muted">${plural(count(f.id))}</div></div>
+        <button class="more" data-more="folder" title="Ordner-Aktionen">⋯</button></div>`).join('')
+      + '<button class="fcard fnew" data-dnew="folder"><span class="plus">+</span>Neuer Ordner</button>';
+    const docs = q ? all.filter(d => d.name.toLowerCase().includes(q)) : all.filter(d => (d.folder || null) === cur);
+    $('#docHead').textContent = q ? `Suchergebnisse für „${$('#search').value.trim()}“` : 'Dokumente';
     $('#docGrid').innerHTML = docs.length ? docs.map(d => {
-      const { svg } = E.exportSVG(d), fn = !cur && fname(d.folder);
-      return `<div class="card" draggable="true" data-id="${d.id}"><div class="thumb">${svg}</div>
-        <div class="meta"><div class="name">${E.esc(d.name)}</div><div class="muted">${fn ? `📁 ${E.esc(fn)} · ` : ''}Bearbeitet ${ago(d.updated)}</div></div>
-        <div class="cact"><button data-dact="move" title="In Ordner verschieben">📁</button><button data-dact="rename" title="Umbenennen">✎</button><button data-dact="copy" title="Duplizieren">⧉</button><button data-dact="delete" title="Löschen">🗑</button></div></div>`;
-    }).join('') : `<p class="muted empty">${q ? 'Keine Treffer.' : cur ? 'Dieser Ordner ist leer. Leg oben ein neues ERD an oder zieh ein Dokument auf den Ordner links.' : 'Noch keine Diagramme – leg oben dein erstes ERD an.'}</p>`;
+      const fn = q && fname(d.folder);
+      const thumb = d.shapes.length ? `<div class="thumb">${E.exportSVG(d).svg}</div>` : '<div class="thumb blank">Leeres Diagramm</div>';
+      return `<div class="card" draggable="true" data-id="${d.id}">${thumb}
+        <div class="meta"><div class="name">${E.esc(d.name)}</div><div class="muted">${fn ? `${E.esc(fn)} · ` : ''}Bearbeitet ${ago(d.updated)}</div></div>
+        <button class="more" data-more="doc" title="Aktionen">⋯</button></div>`;
+    }).join('') : `<div class="empty"><p>${q ? 'Keine Treffer.' : cur ? 'Dieser Ordner ist noch leer.' : 'Hier liegen noch keine Dokumente.'}</p>
+        ${q ? '' : `<p class="muted small">Leg oben rechts ein <b>neues ERD</b> an${cur ? ' oder zieh ein Dokument aus „Meine Dokumente“ hierher (über den Ordner-Link oben).' : '.'}</p>`}</div>`;
   }
-
-  function moveDoc(id, folder) { const d = Store.get(id); if (d && d.folder !== folder) { d.folder = folder; Store.save(d); } renderDash(); }
-  function newFolder() { const n = (prompt('Name des neuen Ordners:') || '').trim(); return n ? Folders.create(n) : null; }
-
-  function openMove(btn, id) {
-    const d = Store.get(id), items = [[null, 'Kein Ordner'], ...Folders.list().map(f => [f.id, '📁 ' + f.name])];
-    movePop.innerHTML = '<div class="pop-title">Verschieben nach</div>' + items.map(([fid, l]) =>
-      `<button data-to="${fid || ''}"${(d.folder || null) === fid ? ' class="cur"' : ''}>${E.esc(l)}</button>`).join('') + '<hr><button data-to="__new">+ Neuer Ordner…</button>';
-    movePop.dataset.doc = id; movePop.hidden = false;
-    const r = btn.getBoundingClientRect();
-    movePop.style.left = Math.min(r.left, innerWidth - movePop.offsetWidth - 6) + 'px';
-    movePop.style.top = Math.min(r.bottom + 4, innerHeight - movePop.offsetHeight - 6) + 'px';
-  }
-  movePop.addEventListener('click', e => {
-    const b = e.target.closest('[data-to]');
-    if (!b) return;
-    movePop.hidden = true;
-    let to = b.dataset.to || null;
-    if (to === '__new') { const f = newFolder(); if (!f) return; to = f.id; }
-    moveDoc(movePop.dataset.doc, to);
-  });
 
   $('#search').addEventListener('input', renderDash);
-  $('#dash').addEventListener('click', e => {
-    const n = e.target.closest('[data-new]');
-    if (n) {
-      if (n.dataset.new === 'import') return $('#fileIn').click();
-      const data = n.dataset.new === 'example' ? JSON.parse(JSON.stringify(EXAMPLE)) : {};
+  $('#dash').addEventListener('click', async e => {
+    const nb = e.target.closest('[data-dnew]');
+    if (nb) {
+      const t = nb.dataset.dnew;
+      if (t === 'import') return $('#fileIn').click();
+      if (t === 'folder') { if (await newFolder()) renderDash(); return; }
+      const data = t === 'example' ? JSON.parse(JSON.stringify(EXAMPLE)) : {};
       location.hash = '#/d/' + Store.create(Object.assign(data, { folder: cur })).id;
       return;
     }
-    if (e.target.closest('[data-fact=new]')) { const f = newFolder(); if (f) goFolder(f.id); return; }
-    const side = e.target.closest('.side-item');
-    if (side) {
-      const id = side.dataset.folder || null, fa = e.target.closest('[data-fact]');
-      if (!fa) return goFolder(id);
-      const f = Folders.list().find(x => x.id === id);
-      if (fa.dataset.fact === 'rename') { const n2 = (prompt('Neuer Ordnername:', f.name) || '').trim(); if (n2) Folders.rename(id, n2); }
-      else if (fa.dataset.fact === 'delete' && confirm(`Ordner „${f.name}" löschen?\nDie Dokumente darin bleiben erhalten und landen unter „Alle Dokumente".`)) {
-        Folders.remove(id); if (cur === id) return goFolder(null);
-      }
-      return renderDash();
+    const more = e.target.closest('[data-more]');
+    if (more) {
+      if (!pop.hidden && pop.anchor === more) { pop.hidden = true; return; }
+      pop.anchor = more;
+      const k = more.dataset.more, all = Store.list();
+      if (k === 'doc') return docMenu(more, Store.get(more.closest('.card').dataset.id));
+      const f = Folders.list().find(x => x.id === (k === 'curfolder' ? cur : more.closest('.fcard').dataset.folder));
+      return f && folderMenu(more, f, all.filter(d => d.folder === f.id).length);
     }
+    const crumb = e.target.closest('a.crumb');
+    if (crumb) { e.preventDefault(); return goFolder(null); }
+    const fc = e.target.closest('.fcard[data-folder]');
+    if (fc) return goFolder(fc.dataset.folder);
     const card = e.target.closest('.card');
-    if (!card) return;
-    const d = Store.get(card.dataset.id), act = e.target.closest('[data-dact]');
-    if (!act) { location.hash = '#/d/' + d.id; return; }
-    if (act.dataset.dact === 'move') return movePop.hidden || movePop.dataset.doc !== d.id ? openMove(act, d.id) : (movePop.hidden = true);
-    if (act.dataset.dact === 'rename') { const n2 = prompt('Neuer Name:', d.name); if (n2) { d.name = n2; Store.save(d); } }
-    else if (act.dataset.dact === 'copy') Store.create(Object.assign(d, { name: d.name + ' (Kopie)' }));
-    else if (act.dataset.dact === 'delete' && confirm(`„${d.name}" wirklich löschen?`)) Store.remove(d.id);
-    renderDash();
+    if (card) location.hash = '#/d/' + card.dataset.id;
   });
 
-  // Drag & Drop: Karte auf einen Ordner (oder „Alle Dokumente" = aus Ordner nehmen) ziehen
+  // Drag & Drop: Dokument-Karte auf einen Ordner bzw. auf „Meine Dokumente“ ziehen
   $('#dash').addEventListener('dragstart', e => {
     const c = e.target.closest && e.target.closest('.card');
-    if (c) { e.dataTransfer.setData('application/x-erd-doc', c.dataset.id); e.dataTransfer.effectAllowed = 'move'; }
+    if (c) { e.dataTransfer.setData('application/x-erd-doc', c.dataset.id); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); }
   });
+  $('#dash').addEventListener('dragend', () => document.querySelectorAll('.dragging, .drop-on').forEach(x => x.classList.remove('dragging', 'drop-on')));
   $('#dash').addEventListener('dragover', e => {
-    const t = e.target.closest('.side-item');
+    const t = e.target.closest('.dropzone');
     if (t && e.dataTransfer.types.includes('application/x-erd-doc')) { e.preventDefault(); t.classList.add('drop-on'); }
   });
-  $('#dash').addEventListener('dragleave', e => { const t = e.target.closest('.side-item'); if (t) t.classList.remove('drop-on'); });
+  $('#dash').addEventListener('dragleave', e => { const t = e.target.closest('.dropzone'); if (t && !t.contains(e.relatedTarget)) t.classList.remove('drop-on'); });
   $('#dash').addEventListener('drop', e => {
-    const t = e.target.closest('.side-item'), id = e.dataTransfer.getData('application/x-erd-doc');
+    const t = e.target.closest('.dropzone'), id = e.dataTransfer.getData('application/x-erd-doc');
     if (!t || !id) return;
     e.preventDefault(); t.classList.remove('drop-on');
     moveDoc(id, t.dataset.folder || null);
