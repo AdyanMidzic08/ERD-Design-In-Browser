@@ -147,7 +147,7 @@
     if (drag.type === 'pan') {
       if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 3) drag.panned = true;
       doc.view.x = drag.vx + e.clientX - drag.sx; doc.view.y = drag.vy + e.clientY - drag.sy; applyView();
-    } else if (drag.type === 'move' || drag.type === 'resize') {
+    } else if ((drag.type === 'move' && drag.orig.length) || drag.type === 'resize') { // Linie allein ist nicht verschiebbar
       const dx = p.x - drag.p.x, dy = p.y - drag.p.y;
       if (!drag.moved) { if (Math.hypot(dx, dy) * doc.view.z < 3) return; snap(); drag.moved = true; }
       if (drag.type === 'move') drag.orig.forEach(([s, x, y]) => { s.x = g10(x + dx); s.y = g10(y + dy); });
@@ -272,7 +272,7 @@
   });
   document.addEventListener('keyup', e => { if (e.key === ' ') { space = false; wrap.classList.remove('pan'); } });
 
-  $('#docTitle').addEventListener('input', e => { doc.name = e.target.value; changed(); });
+  $('#docTitle').addEventListener('input', e => { doc.name = e.target.value; document.title = doc.name + ' – ERD Studio'; changed(); });
 
   // ---------- Zeilen-Helfer + Rechtsklick-Menü ----------
   function mutate(fn) { snap(); fn(); render(); changed(); }
