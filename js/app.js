@@ -254,4 +254,17 @@ const Folders = {
   window.addEventListener('hashchange', route);
   window.addEventListener('beforeunload', () => E.flush && E.flush());
   route();
+
+  // Selbst-Update: GitHub Pages cacht auch index.html bis zu 10 Minuten. version.json kommt nie aus dem Cache;
+  // ist dort eine neuere Version eingetragen, wird die Seite über eine neue URL frisch geladen.
+  const mine = (document.querySelector('script[src*="js/app.js"]').src.match(/[?&]v=([\w-]+)/) || [])[1];
+  $('#appVersion').textContent = mine && mine !== 'dev' ? 'Version ' + mine : '';
+  if (mine && mine !== 'dev') {
+    fetch('version.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+      const latest = j && /^[\w-]{1,40}$/.test(j.v) && j.v;
+      if (!latest || latest === mine || new URLSearchParams(location.search).get('v') === latest) return; // kein Neuladen in Schleife
+      E.flush && E.flush();
+      location.replace(location.pathname + '?v=' + latest + location.hash);
+    }).catch(() => { /* offline oder lokal geöffnet: aktuelle Version weiterverwenden */ });
+  }
 })(window.ERD);
