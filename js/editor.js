@@ -98,7 +98,7 @@
     home: () => { E.flush(); location.hash = ''; },
     new: () => { E.flush(); location.hash = '#/d/' + Store.create().id; },
     import: () => $('#fileIn').click(),
-    png: () => E.exportPNG(doc), svg: () => E.exportSVGFile(doc), json: () => E.exportJSON(doc), sql: () => E.exportSQL(doc),
+    png: () => E.exportPNG(doc), pdf: () => E.exportPDF(doc), svg: () => E.exportSVGFile(doc), json: () => E.exportJSON(doc), sql: () => E.exportSQL(doc),
     undo: () => restore(undo, redo), redo: () => restore(redo, undo),
     copy: () => { clip = copySel(); }, paste: () => paste(clip), dup: () => paste(copySel()),
     del: delSel, all: () => { sel = new Set(doc.shapes.map(s => s.id)); render(); },

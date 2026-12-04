@@ -10,19 +10,51 @@
 
   E.exportSVGFile = doc => E.download(fname(doc) + '.svg', new Blob([E.exportSVG(doc).svg], { type: 'image/svg+xml' }));
 
-  E.exportPNG = doc => {
+  // Diagramm als Canvas rendern (Grundlage für PNG und PDF).
+  const raster = (doc, maxScale, cb) => {
     const { svg, w, h } = E.exportSVG(doc);
-    const scale = Math.min(2, 12000 / Math.max(w, h)); // Browser-Canvas-Limit
+    const scale = Math.min(maxScale, 12000 / Math.max(w, h)); // Browser-Canvas-Limit
     const img = new Image();
     img.onload = () => {
       const c = document.createElement('canvas');
       c.width = Math.round(w * scale); c.height = Math.round(h * scale);
       const ctx = c.getContext('2d'); ctx.scale(scale, scale); ctx.drawImage(img, 0, 0, w, h);
-      c.toBlob(b => E.download(fname(doc) + '.png', b), 'image/png');
+      cb(c);
     };
-    img.onerror = () => alert('PNG-Export fehlgeschlagen.');
+    img.onerror = () => alert('Export fehlgeschlagen.');
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   };
+
+  E.exportPNG = doc => raster(doc, 2, c => c.toBlob(b => E.download(fname(doc) + '.png', b), 'image/png'));
+
+  // Minimales PDF (A4, Hoch-/Querformat automatisch) mit dem Diagramm als JPEG-Bild.
+  // shortcut: Rasterbild statt Vektor-PDF; bei Bedarf an echter Vektorausgabe eine PDF-Bibliothek einbinden.
+  E.pdfFromJPEG = (jpg, iw, ih) => {
+    const [pw, ph] = iw > ih ? [841.89, 595.28] : [595.28, 841.89], m = 28;
+    const s = Math.min((pw - 2 * m) / iw, (ph - 2 * m) / ih), w = iw * s, h = ih * s;
+    const content = `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${((pw - w) / 2).toFixed(2)} ${((ph - h) / 2).toFixed(2)} cm /Im0 Do Q`;
+    const enc = new TextEncoder(), parts = [], offs = [];
+    let len = 0;
+    const push = p => { const b = typeof p === 'string' ? enc.encode(p) : p; parts.push(b); len += b.length; };
+    const obj = (n, body, stream) => {
+      offs[n] = len; push(`${n} 0 obj\n${body}\n`);
+      if (stream) { push('stream\n'); push(stream); push('\nendstream\n'); }
+      push('endobj\n');
+    };
+    push('%PDF-1.4\n');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+    obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+    obj(4, `<< /Type /XObject /Subtype /Image /Width ${iw} /Height ${ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>`, jpg);
+    obj(5, `<< /Length ${content.length} >>`, content);
+    const xref = len;
+    push(`xref\n0 6\n0000000000 65535 f \n${offs.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}`
+      + `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    return new Blob(parts, { type: 'application/pdf' });
+  };
+
+  E.exportPDF = doc => raster(doc, 3, c => c.toBlob(b => b.arrayBuffer().then(buf =>
+    E.download(fname(doc) + '.pdf', E.pdfFromJPEG(new Uint8Array(buf), c.width, c.height))), 'image/jpeg', 0.92));
 
   E.exportJSON = doc => E.download(fname(doc) + '.erd.json',
     new Blob([JSON.stringify({ name: doc.name, shapes: doc.shapes, rels: doc.rels }, null, 2)], { type: 'application/json' }));
