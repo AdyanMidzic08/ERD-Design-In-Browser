@@ -92,7 +92,9 @@ kbd { font-family: inherit; font-size: 11px; color: var(--muted); margin-left: a
 .rz { cursor: nwse-resize; }
 .selbox { pointer-events: none; }
 .rel { cursor: pointer; }
-.rel:hover path:not(.hit) { stroke: var(--blue); }
+.rel:not(.on):hover .hit { stroke: rgba(45,127,249,.18); }
+.ctx-sw { padding: 4px 16px 8px; }
+.drop .ctx-sw button { width: 22px; height: 22px; padding: 0; display: block; }
 .inline-edit { position: absolute; z-index: 5; border: 2px solid var(--blue); border-radius: 2px; padding: 0 6px; outline: none; background: #fff; resize: none; font-family: Helvetica, Arial, sans-serif; }
 .zoombox { position: absolute; right: 14px; bottom: 14px; display: flex; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
 .zoombox button { border: 0; background: none; height: 30px; min-width: 32px; padding: 0 6px; }

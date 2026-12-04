@@ -4,6 +4,7 @@
   const svg = $('#canvas'), vp = $('#vp'), scene = $('#scene'), overlay = $('#overlay'), props = $('#props'), wrap = $('#canvasWrap');
   const COLORS = ['#dbe7fb', '#d4f1e4', '#fde2c8', '#f9d6dc', '#e7dcf8', '#fff1b8', '#e6e9ed', '#2f6fd6', '#1f9d6b', '#e0662b', '#c23b5a', '#6c4bc4', '#3c4752'];
   const KEYS = ['', 'PK', 'FK', 'PK, FK', 'UQ'];
+  const LINE_COLORS = ['#3c4752', '#9aa5b1', '#2f6fd6', '#1f9d6b', '#e0662b', '#c23b5a', '#6c4bc4', '#d4a017'];
   let doc = null, sel = new Set(), undo = [], redo = [], clip = null, drag = null, space = false, saveT = 0, pend = false, editing = null, last = null;
 
   const esc = E.esc;
@@ -305,7 +306,7 @@
   const ctx = document.createElement('div');
   ctx.className = 'drop ctx'; ctx.hidden = true; document.body.appendChild(ctx);
   E.closeCtx = () => { ctx.hidden = true; };
-  ctx.addEventListener('click', e => { const b = e.target.closest('button'); if (b && ctx.fns[b.dataset.n]) { ctx.hidden = true; ctx.fns[b.dataset.n](); } });
+  ctx.addEventListener('click', e => { const b = e.target.closest('button'); if (b && ctx.fns[b.dataset.n]) { ctx.hidden = true; ctx.fns[b.dataset.n](b.dataset.c); } });
 
   function openCtx(e) {
     const p = world(e), el = document.elementFromPoint(e.clientX, e.clientY), relEl = el && el.closest('.rel'), s = !relEl && hitShape(p);
@@ -316,9 +317,10 @@
       it('1 : n  (eins zu viele)', card('only', 'zeroMany'));
       it('1 : 1  (eins zu eins)', card('only', 'zeroOne'));
       it('n : m  (viele zu viele)', card('zeroMany', 'zeroMany'));
+      items.push({ colors: LINE_COLORS, cur: r.color, set: c => mutate(() => { r.color = c; }) });
       sep();
       it('Beschriftung bearbeiten', () => { const R = E.route(Object.fromEntries(doc.shapes.map(x => [x.id, x])), r); startEdit(r, 'label', { x: R.mx - 70, y: R.my - 12, w: 140, h: 24 }); });
-      it('⇄ Richtung tauschen', () => mutate(() => { [r.a, r.b] = [r.b, r.a]; [r.ca, r.cb] = [r.cb, r.ca]; }));
+      it('⇄ Enden tauschen', () => mutate(() => { [r.ca, r.cb] = [r.cb, r.ca]; }));
       sep(); it('Beziehung löschen', delSel, 'Entf');
     } else if (s) {
       if (!sel.has(s.id)) { sel = new Set([s.id]); render(); }
@@ -358,8 +360,10 @@
       if (clip) { sep(); it('Einfügen', acts.paste, '⌘V'); }
       sep(); it('Alles auswählen', acts.all, '⌘A'); it('An Fenster anpassen', fit, '⌘0');
     }
-    ctx.fns = items.map(x => x && x[1]);
-    ctx.innerHTML = items.map((x, n) => x ? `<button data-n="${n}"${/löschen/i.test(x[0]) ? ' class="danger"' : ''}>${esc(x[0])}${x[2] ? `<kbd>${x[2]}</kbd>` : ''}</button>` : '<hr>').join('');
+    ctx.fns = items.map(x => x && (x[1] || x.set));
+    ctx.innerHTML = items.map((x, n) => x && x.colors ? `<div class="pop-title">Linienfarbe</div><div class="sw ctx-sw">${x.colors.map(c =>
+      `<button data-n="${n}" data-c="${c}" style="background:${c}" class="${c === x.cur ? 'on' : ''}" title="${c}"></button>`).join('')}</div>`
+      : x ? `<button data-n="${n}"${/löschen/i.test(x[0]) ? ' class="danger"' : ''}>${esc(x[0])}${x[2] ? `<kbd>${x[2]}</kbd>` : ''}</button>` : '<hr>').join('');
     ctx.hidden = false;
     const W = ctx.offsetWidth, H = ctx.offsetHeight;
     ctx.style.left = Math.min(e.clientX, innerWidth - W - 6) + 'px';
@@ -367,7 +371,7 @@
   }
 
   // ---------- Eigenschaften-Panel ----------
-  const swatches = cur => `<div class="sw">${COLORS.map(c => `<button data-pact="color" data-c="${c}" style="background:${c}" class="${c === cur ? 'on' : ''}" title="${c}"></button>`).join('')}</div>`;
+  const swatches = (cur, list = COLORS) => `<div class="sw">${list.map(c => `<button data-pact="color" data-c="${c}" style="background:${c}" class="${c === cur ? 'on' : ''}" title="${c}"></button>`).join('')}</div>`;
   const opts = (list, cur) => list.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('');
   const legend = () => E.CARDS.filter(c => c[0] !== 'none').map(([k, l]) =>
     `<div class="lg"><svg width="70" height="22" stroke="#3c4752" stroke-width="1.5" fill="none"><path d="M2,11H68"/><path d="M68,3V19" stroke="#6b7785"/>${E.marker(68, 11, -1, 0, k)}</svg>${l}</div>`).join('');
@@ -395,7 +399,8 @@
         <label>Start (${esc(A.name)})<select data-k="ca">${opts(E.CARDS, s.ca)}</select></label>
         <label>Ende (${esc(B.name)})<select data-k="cb">${opts(E.CARDS, s.cb)}</select></label>
         <label>Beschriftung<input data-k="label" value="${esc(s.label)}" placeholder="z.B. besucht"></label>
-        <button data-pact="swap">⇄ Richtung tauschen</button><button class="danger" data-pact="del">Beziehung löschen</button>`;
+        <label>Linienfarbe</label>${swatches(s.color, LINE_COLORS)}
+        <button data-pact="swap" title="Tauscht die Symbole an den beiden Linienenden">⇄ Enden tauschen</button><button class="danger" data-pact="del">Beziehung löschen</button>`;
       return;
     }
     if (s.type === 'note') {
@@ -437,7 +442,7 @@
     else if (a === 'rmField') s.fields.splice(i, 1);
     else if (a === 'up' && i > 0) s.fields.splice(i - 1, 0, s.fields.splice(i, 1)[0]);
     else if (a === 'down' && i < s.fields.length - 1) s.fields.splice(i + 1, 0, s.fields.splice(i, 1)[0]);
-    else if (a === 'swap') { [s.a, s.b] = [s.b, s.a]; [s.ca, s.cb] = [s.cb, s.ca]; }
+    else if (a === 'swap') [s.ca, s.cb] = [s.cb, s.ca]; // Symbole tauschen, Linie bleibt wo sie ist
     render(); changed();
   });
 })(window.ERD);

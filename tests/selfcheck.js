@@ -33,6 +33,12 @@ for (const [bx, by] of [[0, 300], [400, 300], [-400, -300], [500, 0], [50, 60]])
 const vb = E.route({ A: T('A', 0, 0), B: T('B', 0, 300) }, { a: { e: 'A', s: 'b' }, b: { e: 'B', s: 't' } });
 assert.strictEqual(vb.d, 'M100,60L100,180L100,300', 'unten -> oben gerade nach unten');
 
+// Linienfarbe: gültige Farbe bleibt, alles andere wird zur Standardfarbe; Export nutzt die Farbe.
+const colRel = c => E.clean({ shapes: [T('A', 0, 0), T('B', 400, 0)], rels: [{ a: { e: 'A' }, b: { e: 'B' }, color: c }] });
+assert.strictEqual(colRel('#c23b5a').rels[0].color, '#c23b5a');
+assert.strictEqual(colRel('red" onload="x').rels[0].color, '#3c4752');
+assert(E.exportSVG(colRel('#c23b5a')).svg.includes('stroke="#c23b5a"'));
+
 const sql = E.sql(doc);
 assert.match(sql, /CREATE TABLE Klasse \(\n  klasse_id INT,\n  PRIMARY KEY \(klasse_id\)\n\);/);
 assert.match(sql, /ALTER TABLE Schueler ADD FOREIGN KEY \(klasse_id\) REFERENCES Klasse\(klasse_id\);/);

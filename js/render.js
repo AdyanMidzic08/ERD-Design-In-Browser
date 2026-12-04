@@ -112,9 +112,9 @@ window.ERD = {};
   function rel(r, by, on, exp) {
     const R = E.route(by, r);
     if (!R) return '';
-    const c = on ? '#2d7ff9' : '#3c4752';
+    const c = r.color;
     let o = `<g class="rel${on ? ' on' : ''}" data-id="${r.id}" stroke="${c}" stroke-width="1.5" fill="none">`
-      + (exp ? '' : `<path class="hit" d="${R.d}" stroke="transparent" stroke-width="12"/>`)
+      + (exp ? '' : `<path class="hit" d="${R.d}" stroke="${on ? 'rgba(45,127,249,.35)' : 'transparent'}" stroke-width="${on ? 8 : 12}"/>`)
       + `<path d="${R.d}"/>` + E.marker(R.a.x, R.a.y, R.a.dx, R.a.dy, r.ca) + E.marker(R.b.x, R.b.y, R.b.dx, R.b.dy, r.cb);
     if (r.label) {
       const lw = r.label.length * 7 + 12;
@@ -173,7 +173,7 @@ window.ERD = {};
     for (const r of Array.isArray(d.rels) ? d.rels : []) {
       if (!r || !r.a || !r.b || !ents.has(r.a.e) || !ents.has(r.b.e)) continue;
       out.rels.push({ id: idOk(r.id), a: end(r.a), b: end(r.b), ca: CARD.includes(r.ca) ? r.ca : 'only',
-        cb: CARD.includes(r.cb) ? r.cb : 'zeroMany', label: String(r.label ?? '') });
+        cb: CARD.includes(r.cb) ? r.cb : 'zeroMany', label: String(r.label ?? ''), color: col(r.color, '#3c4752') });
     }
     return out;
   };
