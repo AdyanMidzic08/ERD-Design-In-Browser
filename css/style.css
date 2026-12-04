@@ -130,3 +130,27 @@ kbd { font-family: inherit; font-size: 11px; color: var(--muted); margin-left: a
 .drop button.danger { color: #c0392b; }
 .addrow { cursor: pointer; }
 .addrow:hover rect { fill: #1a66d6; }
+
+/* ===== Ordner (Übersicht) ===== */
+#dash { display: flex; flex-direction: column; overflow: hidden; }
+.dash-body { flex: 1; display: flex; min-height: 0; }
+.dash-side { width: 240px; flex: none; background: #fff; border-right: 1px solid var(--line); padding: 14px 10px; overflow: auto; }
+.dash-body .dash-main { flex: 1; overflow: auto; margin: 0; max-width: none; }
+.side-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 6px; cursor: pointer; border: 1px dashed transparent; }
+.side-item:hover { background: #f1f3f6; }
+.side-item.on { background: #fff0e6; color: var(--orange-d); font-weight: 600; }
+.side-item.drop-on { border-color: var(--orange); background: #fff0e6; }
+.side-item .fname { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-item .cnt { font-size: 11px; color: var(--muted); font-weight: 400; }
+.side-item .fact { display: none; gap: 2px; }
+.side-item:hover .fact { display: flex; }
+.side-item:hover .cnt { display: none; }
+.fact button { border: 0; background: none; padding: 0 3px; font-size: 12px; color: var(--muted); }
+.fact button:hover { color: var(--ink); }
+.side-head { display: flex; justify-content: space-between; align-items: center; margin: 16px 10px 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.side-head button { border: 1px solid var(--line); background: #fff; border-radius: 4px; width: 22px; height: 22px; padding: 0; font-size: 14px; line-height: 1; }
+.side-head button:hover { border-color: var(--orange); color: var(--orange); }
+.side-empty, .side-tip { margin: 4px 10px; }
+.side-tip { margin-top: 18px; }
+.pop-title { padding: 4px 16px 6px; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+.drop button.cur { font-weight: 600; color: var(--orange-d); }

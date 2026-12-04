@@ -27,6 +27,10 @@ const svg = E.exportSVG(evil).svg;
 assert(!/<script|<img|<b>|onload=/.test(svg), 'Import wird bereinigt');
 assert.strictEqual(evil.shapes[0].x, 0);
 
+// Ordner-Zuordnung bleibt erhalten, ungültige Werte werden verworfen.
+assert.strictEqual(E.clean({ folder: 'abc-1' }).folder, 'abc-1');
+assert.strictEqual(E.clean({ folder: '"><x' }).folder, null);
+
 // PDF: jeder xref-Eintrag muss genau auf "n 0 obj" zeigen.
 (async () => {
   const pdf = Buffer.from(await E.pdfFromJPEG(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), 400, 200).arrayBuffer()).toString('latin1');

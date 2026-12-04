@@ -95,8 +95,8 @@
 
   // ---------- Aktionen (Menüs, Toolbar, Tastatur) ----------
   const acts = {
-    home: () => { E.flush(); location.hash = ''; },
-    new: () => { E.flush(); location.hash = '#/d/' + Store.create().id; },
+    home: () => { E.flush(); location.hash = doc.folder ? '#/f/' + doc.folder : ''; },
+    new: () => { E.flush(); location.hash = '#/d/' + Store.create({ folder: doc.folder }).id; },
     import: () => $('#fileIn').click(),
     png: () => E.exportPNG(doc), pdf: () => E.exportPDF(doc), svg: () => E.exportSVGFile(doc), json: () => E.exportJSON(doc), sql: () => E.exportSQL(doc),
     undo: () => restore(undo, redo), redo: () => restore(redo, undo),

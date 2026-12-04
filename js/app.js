@@ -24,6 +24,26 @@ const Store = {
   remove(id) { localStorage.removeItem(this.P + id); },
 };
 
+// Ordner: flache Liste [{id, name}]; Dokumente verweisen per doc.folder darauf.
+const Folders = {
+  K: 'erd:folders',
+  list() {
+    try {
+      const a = JSON.parse(localStorage.getItem(this.K) || '[]');
+      return (Array.isArray(a) ? a : []).filter(f => f && /^[\w-]{1,40}$/.test(f.id))
+        .map(f => ({ id: f.id, name: String(f.name || 'Ordner').slice(0, 80) }))
+        .sort((x, y) => x.name.localeCompare(y.name, 'de'));
+    } catch { return []; }
+  },
+  save(list) { localStorage.setItem(this.K, JSON.stringify(list)); },
+  create(name) { const f = { id: ERD.uid(), name }; this.save([...this.list(), f]); return f; },
+  rename(id, name) { this.save(this.list().map(f => f.id === id ? { id, name } : f)); },
+  remove(id) {
+    this.save(this.list().filter(f => f.id !== id));
+    Store.list().filter(d => d.folder === id).forEach(d => { d.folder = null; Store.save(d); }); // Dokumente bleiben erhalten
+  },
+};
+
 (function (E) {
   const $ = s => document.querySelector(s);
 
@@ -51,7 +71,7 @@ const Store = {
   };
 
   // ---------- Menüs ----------
-  E.closeMenus = () => { document.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open')); E.closeCtx && E.closeCtx(); };
+  E.closeMenus = () => { document.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open')); E.closeCtx && E.closeCtx(); movePop.hidden = true; };
   document.addEventListener('click', e => {
     const mb = e.target.closest('.menu > button');
     if (mb) {
@@ -61,7 +81,7 @@ const Store = {
     }
     const a = e.target.closest('[data-act]');
     if (a) { E.closeMenus(); E.editorAct(a.dataset.act); return; }
-    if (!e.target.closest('.menu')) E.closeMenus();
+    if (!e.target.closest('.menu, .ctx, [data-dact=move]')) E.closeMenus();
   });
   // Menüleiste: bei offenem Menü wechselt Hover das Menü (wie in Desktop-Apps)
   document.querySelectorAll('.menu').forEach(m => m.addEventListener('mouseenter', () => {
@@ -71,43 +91,112 @@ const Store = {
   // ---------- Import ----------
   $('#fileIn').addEventListener('change', e => {
     const f = e.target.files[0]; e.target.value = '';
-    if (f) E.importJSON(f, d => { Store.save(d); E.flush && E.flush(); location.hash = '#/d/' + d.id; });
+    if (f) E.importJSON(f, d => { if (!$('#dash').hidden) d.folder = cur; Store.save(d); E.flush && E.flush(); location.hash = '#/d/' + d.id; });
   });
 
   // ---------- Übersicht ----------
+  let cur = null; // aktuell geöffneter Ordner (null = alle Dokumente)
+  const movePop = document.createElement('div');
+  movePop.className = 'drop ctx'; movePop.hidden = true; document.body.appendChild(movePop);
   const ago = t => new Date(t).toLocaleString('de-AT', { dateStyle: 'medium', timeStyle: 'short' });
+  const goFolder = id => { location.hash = id ? '#/f/' + id : ''; };
+
   function renderDash() {
-    const q = $('#search').value.trim().toLowerCase();
-    const docs = Store.list().filter(d => d.name.toLowerCase().includes(q));
+    const q = $('#search').value.trim().toLowerCase(), folders = Folders.list(), all = Store.list();
+    const fname = id => (folders.find(f => f.id === id) || {}).name;
+    if (cur && !fname(cur)) cur = null;
+    const count = id => all.filter(d => d.folder === id).length;
+    $('#folderList').innerHTML = folders.map(f => `<div class="side-item${cur === f.id ? ' on' : ''}" data-folder="${f.id}">
+        <span class="ico">📁</span><span class="fname">${E.esc(f.name)}</span><span class="cnt">${count(f.id)}</span>
+        <span class="fact"><button data-fact="rename" title="Umbenennen">✎</button><button data-fact="delete" title="Ordner löschen">🗑</button></span></div>`).join('')
+      || '<p class="muted small side-empty">Noch keine Ordner</p>';
+    $('#allDocs').classList.toggle('on', !cur);
+    $('#allDocs .cnt').textContent = all.length;
+    $('#gridTitle').textContent = cur ? fname(cur) : 'Alle Dokumente';
+    const docs = all.filter(d => (!cur || d.folder === cur) && d.name.toLowerCase().includes(q));
     $('#docGrid').innerHTML = docs.length ? docs.map(d => {
-      const { svg } = E.exportSVG(d);
-      return `<div class="card" data-id="${d.id}"><div class="thumb">${svg}</div>
-        <div class="meta"><div class="name">${E.esc(d.name)}</div><div class="muted">Bearbeitet ${ago(d.updated)}</div></div>
-        <div class="cact"><button data-dact="rename" title="Umbenennen">✎</button><button data-dact="copy" title="Duplizieren">⧉</button><button data-dact="delete" title="Löschen">🗑</button></div></div>`;
-    }).join('') : `<p class="muted empty">${q ? 'Keine Treffer.' : 'Noch keine Diagramme – leg oben dein erstes ERD an.'}</p>`;
+      const { svg } = E.exportSVG(d), fn = !cur && fname(d.folder);
+      return `<div class="card" draggable="true" data-id="${d.id}"><div class="thumb">${svg}</div>
+        <div class="meta"><div class="name">${E.esc(d.name)}</div><div class="muted">${fn ? `📁 ${E.esc(fn)} · ` : ''}Bearbeitet ${ago(d.updated)}</div></div>
+        <div class="cact"><button data-dact="move" title="In Ordner verschieben">📁</button><button data-dact="rename" title="Umbenennen">✎</button><button data-dact="copy" title="Duplizieren">⧉</button><button data-dact="delete" title="Löschen">🗑</button></div></div>`;
+    }).join('') : `<p class="muted empty">${q ? 'Keine Treffer.' : cur ? 'Dieser Ordner ist leer. Leg oben ein neues ERD an oder zieh ein Dokument auf den Ordner links.' : 'Noch keine Diagramme – leg oben dein erstes ERD an.'}</p>`;
   }
+
+  function moveDoc(id, folder) { const d = Store.get(id); if (d && d.folder !== folder) { d.folder = folder; Store.save(d); } renderDash(); }
+  function newFolder() { const n = (prompt('Name des neuen Ordners:') || '').trim(); return n ? Folders.create(n) : null; }
+
+  function openMove(btn, id) {
+    const d = Store.get(id), items = [[null, 'Kein Ordner'], ...Folders.list().map(f => [f.id, '📁 ' + f.name])];
+    movePop.innerHTML = '<div class="pop-title">Verschieben nach</div>' + items.map(([fid, l]) =>
+      `<button data-to="${fid || ''}"${(d.folder || null) === fid ? ' class="cur"' : ''}>${E.esc(l)}</button>`).join('') + '<hr><button data-to="__new">+ Neuer Ordner…</button>';
+    movePop.dataset.doc = id; movePop.hidden = false;
+    const r = btn.getBoundingClientRect();
+    movePop.style.left = Math.min(r.left, innerWidth - movePop.offsetWidth - 6) + 'px';
+    movePop.style.top = Math.min(r.bottom + 4, innerHeight - movePop.offsetHeight - 6) + 'px';
+  }
+  movePop.addEventListener('click', e => {
+    const b = e.target.closest('[data-to]');
+    if (!b) return;
+    movePop.hidden = true;
+    let to = b.dataset.to || null;
+    if (to === '__new') { const f = newFolder(); if (!f) return; to = f.id; }
+    moveDoc(movePop.dataset.doc, to);
+  });
+
   $('#search').addEventListener('input', renderDash);
   $('#dash').addEventListener('click', e => {
     const n = e.target.closest('[data-new]');
     if (n) {
       if (n.dataset.new === 'import') return $('#fileIn').click();
-      location.hash = '#/d/' + Store.create(n.dataset.new === 'example' ? JSON.parse(JSON.stringify(EXAMPLE)) : {}).id;
+      const data = n.dataset.new === 'example' ? JSON.parse(JSON.stringify(EXAMPLE)) : {};
+      location.hash = '#/d/' + Store.create(Object.assign(data, { folder: cur })).id;
       return;
+    }
+    if (e.target.closest('[data-fact=new]')) { const f = newFolder(); if (f) goFolder(f.id); return; }
+    const side = e.target.closest('.side-item');
+    if (side) {
+      const id = side.dataset.folder || null, fa = e.target.closest('[data-fact]');
+      if (!fa) return goFolder(id);
+      const f = Folders.list().find(x => x.id === id);
+      if (fa.dataset.fact === 'rename') { const n2 = (prompt('Neuer Ordnername:', f.name) || '').trim(); if (n2) Folders.rename(id, n2); }
+      else if (fa.dataset.fact === 'delete' && confirm(`Ordner „${f.name}" löschen?\nDie Dokumente darin bleiben erhalten und landen unter „Alle Dokumente".`)) {
+        Folders.remove(id); if (cur === id) return goFolder(null);
+      }
+      return renderDash();
     }
     const card = e.target.closest('.card');
     if (!card) return;
     const d = Store.get(card.dataset.id), act = e.target.closest('[data-dact]');
     if (!act) { location.hash = '#/d/' + d.id; return; }
+    if (act.dataset.dact === 'move') return movePop.hidden || movePop.dataset.doc !== d.id ? openMove(act, d.id) : (movePop.hidden = true);
     if (act.dataset.dact === 'rename') { const n2 = prompt('Neuer Name:', d.name); if (n2) { d.name = n2; Store.save(d); } }
     else if (act.dataset.dact === 'copy') Store.create(Object.assign(d, { name: d.name + ' (Kopie)' }));
     else if (act.dataset.dact === 'delete' && confirm(`„${d.name}" wirklich löschen?`)) Store.remove(d.id);
     renderDash();
   });
 
+  // Drag & Drop: Karte auf einen Ordner (oder „Alle Dokumente" = aus Ordner nehmen) ziehen
+  $('#dash').addEventListener('dragstart', e => {
+    const c = e.target.closest && e.target.closest('.card');
+    if (c) { e.dataTransfer.setData('application/x-erd-doc', c.dataset.id); e.dataTransfer.effectAllowed = 'move'; }
+  });
+  $('#dash').addEventListener('dragover', e => {
+    const t = e.target.closest('.side-item');
+    if (t && e.dataTransfer.types.includes('application/x-erd-doc')) { e.preventDefault(); t.classList.add('drop-on'); }
+  });
+  $('#dash').addEventListener('dragleave', e => { const t = e.target.closest('.side-item'); if (t) t.classList.remove('drop-on'); });
+  $('#dash').addEventListener('drop', e => {
+    const t = e.target.closest('.side-item'), id = e.dataTransfer.getData('application/x-erd-doc');
+    if (!t || !id) return;
+    e.preventDefault(); t.classList.remove('drop-on');
+    moveDoc(id, t.dataset.folder || null);
+  });
+
   // ---------- Routing ----------
   function route() {
     E.flush && E.flush();
-    const m = location.hash.match(/^#\/d\/([\w-]+)/), d = m && Store.get(m[1]);
+    const m = location.hash.match(/^#\/d\/([\w-]+)/), d = m && Store.get(m[1]), fm = location.hash.match(/^#\/f\/([\w-]+)/);
+    cur = fm ? fm[1] : null;
     $('#dash').hidden = !!d; $('#editor').hidden = !d;
     if (d) { document.title = d.name + ' – ERD Studio'; E.openEditor(d); }
     else { document.title = 'ERD Studio'; renderDash(); }

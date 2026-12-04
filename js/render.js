@@ -125,7 +125,8 @@ window.ERD = {};
     d = d && typeof d === 'object' ? d : {};
     const v = d.view || {};
     const out = { id: idOk(d.id), name: String(d.name || 'Unbenanntes ERD').slice(0, 120), updated: num(d.updated, Date.now()),
-      view: { x: num(v.x, 300), y: num(v.y, 80), z: Math.min(4, Math.max(0.1, num(v.z, 1))) }, shapes: [], rels: [] };
+      view: { x: num(v.x, 300), y: num(v.y, 80), z: Math.min(4, Math.max(0.1, num(v.z, 1))) }, shapes: [], rels: [],
+      folder: typeof d.folder === 'string' && /^[\w-]{1,40}$/.test(d.folder) ? d.folder : null };
     for (const s of Array.isArray(d.shapes) ? d.shapes : []) {
       if (!s || typeof s !== 'object') continue;
       const b = { id: idOk(s.id), type: s.type === 'note' ? 'note' : 'entity', x: num(s.x, 0), y: num(s.y, 0), w: Math.max(80, num(s.w, 240)) };

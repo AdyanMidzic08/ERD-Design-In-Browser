@@ -15,6 +15,13 @@
     <div class="brand"><img class="logo" src="docs/icon.svg" alt=""> ERD Studio</div>
     <input id="search" type="search" placeholder="Dokumente durchsuchen">
   </header>
+  <div class="dash-body">
+  <aside class="dash-side">
+    <div class="side-item" id="allDocs" data-folder=""><span class="ico">🗂</span><span class="fname">Alle Dokumente</span><span class="cnt"></span></div>
+    <div class="side-head">Ordner <button data-fact="new" title="Neuer Ordner">+</button></div>
+    <div id="folderList"></div>
+    <p class="muted small side-tip">Tipp: Dokumente einfach auf einen Ordner ziehen.</p>
+  </aside>
   <main class="dash-main">
     <h2>Neu erstellen</h2>
     <div class="new-row">
@@ -22,9 +29,10 @@
       <button class="new-card" data-new="example"><span class="big">▦</span>Beispiel: Schule</button>
       <button class="new-card" data-new="import"><span class="big">⇪</span>JSON importieren</button>
     </div>
-    <h2>Meine Dokumente</h2>
+    <h2 id="gridTitle">Alle Dokumente</h2>
     <div id="docGrid" class="grid"></div>
   </main>
+  </div>
 </div>
 
 <!-- ===== Editor ===== -->
