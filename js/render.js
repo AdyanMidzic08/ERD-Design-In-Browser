@@ -15,25 +15,55 @@ window.ERD = {};
   const ink = c => { const n = parseInt(c.slice(1), 16); const l = (0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; return l < 0.6 ? '#fff' : '#1f2933'; };
   const text = (x, y, t, a = '') => `<text x="${x}" y="${y}" dominant-baseline="central" ${a}>${E.esc(t)}</text>`;
 
-  // Route: rechte Seite -> linke Seite, sonst Schleife rechts herum.
+  // Route einer Beziehung als rechtwinkliger Linienzug.
+  // Ende ohne s: links/rechts an der Zeile (automatisch). Ende mit s='t'/'b': Mitte oben/unten an der Tabelle.
   E.route = (by, r) => {
     const A = by[r.a.e], B = by[r.b.e];
     if (!A || !B || A.type !== 'entity' || B.type !== 'entity') return null;
-    let ya = E.rowY(A, E.rowIndex(A, r.a.f)), yb = E.rowY(B, E.rowIndex(B, r.b.f)), sa, sb;
-    if (A === B && ya === yb) { ya -= 6; yb += 6; }
-    if (A !== B && A.x + A.w + 60 <= B.x) { sa = 1; sb = -1; }
-    else if (A !== B && B.x + B.w + 60 <= A.x) { sa = -1; sb = 1; }
-    else { sa = sb = 1; }
-    const xa = sa > 0 ? A.x + A.w : A.x, xb = sb > 0 ? B.x + B.w : B.x;
-    const mx = sa !== sb ? (xa + xb) / 2 : Math.max(A.x + A.w, B.x + B.w) + 40;
-    return { xa, ya, xb, yb, sa, sb, mx, my: (ya + yb) / 2, d: `M${xa},${ya}H${mx}V${yb}H${xb}` };
+    const vA = r.a.s === 't' || r.a.s === 'b', vB = r.b.s === 't' || r.b.s === 'b';
+    const side = (S, f, dir) => ({ x: dir > 0 ? S.x + S.w : S.x, y: E.rowY(S, E.rowIndex(S, f)), dx: dir, dy: 0 });
+    const edge = (S, s) => ({ x: S.x + S.w / 2, y: s === 't' ? S.y : S.y + E.h(S), dx: 0, dy: s === 't' ? -1 : 1 });
+    let a, b, pts;
+    if (!vA && !vB) {
+      // klassisch: rechte Seite -> linke Seite, sonst Schleife rechts herum
+      let sa, sb;
+      if (A !== B && A.x + A.w + 60 <= B.x) { sa = 1; sb = -1; }
+      else if (A !== B && B.x + B.w + 60 <= A.x) { sa = -1; sb = 1; }
+      else { sa = sb = 1; }
+      a = side(A, r.a.f, sa); b = side(B, r.b.f, sb);
+      if (A === B && a.y === b.y) { a.y -= 6; b.y += 6; }
+      const mx = sa !== sb ? (a.x + b.x) / 2 : Math.max(A.x + A.w, B.x + B.w) + 40;
+      pts = [a, { x: mx, y: a.y }, { x: mx, y: b.y }, b];
+    } else {
+      if (vA) a = edge(A, r.a.s);
+      if (vB) b = edge(B, r.b.s);
+      if (!vA) a = side(A, r.a.f, b.x >= A.x + A.w / 2 ? 1 : -1);
+      if (!vB) b = side(B, r.b.f, a.x >= B.x + B.w / 2 ? 1 : -1);
+      const G = 24, a1 = { x: a.x + a.dx * G, y: a.y + a.dy * G }, b1 = { x: b.x + b.dx * G, y: b.y + b.dy * G };
+      if (vA && vB) {
+        // gegenüberliegend (unten -> oben) in passender Reihenfolge: Mitte; sonst Bogen außen herum
+        const facing = a.dy !== b.dy && (b1.y - a1.y) * a.dy >= 0;
+        const my = facing ? (a.y + b.y) / 2 : a.dy > 0 ? Math.max(a1.y, b1.y) : Math.min(a1.y, b1.y);
+        pts = [a, { x: a.x, y: my }, { x: b.x, y: my }, b];
+      } else {
+        const [v, h] = vA ? [a, b] : [b, a];
+        // direktes L, wenn die Ecke vor beiden Enden liegt; sonst über die Stummel
+        const direct = (h.y - v.y) * v.dy >= G && (v.x - h.x) * h.dx >= G;
+        pts = direct ? [a, vA ? { x: a.x, y: b.y } : { x: b.x, y: a.y }, b]
+          : vA ? [a, a1, { x: b1.x, y: a1.y }, b1, b] : [a, a1, { x: a1.x, y: b1.y }, b1, b];
+      }
+    }
+    pts = pts.filter((p, i) => !i || p.x !== pts[i - 1].x || p.y !== pts[i - 1].y);
+    const k = Math.floor((pts.length - 1) / 2);
+    return { a, b, mx: (pts[k].x + pts[k + 1].x) / 2, my: (pts[k].y + pts[k + 1].y) / 2,
+      d: 'M' + pts.map(p => `${p.x},${p.y}`).join('L') };
   };
 
-  // Krähenfuß-Symbol am Entitätsrand (x,y); s = Richtung nach außen (+1 rechts, -1 links).
-  E.marker = (x, y, s, k) => {
-    const P = (t, o) => `${x + s * t},${y + o}`;
+  // Krähenfuß-Symbol am Tabellenrand (x,y); (dx,dy) = Richtung nach außen.
+  E.marker = (x, y, dx, dy, k) => {
+    const P = (t, o) => `${x + dx * t - dy * o},${y + dy * t + dx * o}`;
     const bar = t => `<path d="M${P(t, -8)}L${P(t, 8)}"/>`;
-    const circ = t => `<circle cx="${x + s * t}" cy="${y}" r="5" fill="#fff"/>`;
+    const circ = t => `<circle cx="${x + dx * t}" cy="${y + dy * t}" r="5" fill="#fff"/>`;
     const crow = `<path d="M${P(0, -8)}L${P(14, 0)}M${P(0, 8)}L${P(14, 0)}"/>`;
     return { one: bar(12), only: bar(9) + bar(15), zeroOne: bar(9) + circ(20), many: crow,
       oneMany: crow + bar(18), zeroMany: crow + circ(20) }[k] || '';
@@ -59,9 +89,11 @@ window.ERD = {};
         o += `<circle class="port" data-id="${s.id}" data-f="${f}" cx="${x}" cy="${cy}" r="4.5"/>`
           + `<circle class="port" data-id="${s.id}" data-f="${f}" cx="${x + w}" cy="${cy}" r="4.5"/>`;
       }
+      o += `<circle class="port" data-id="${s.id}" data-f="" data-s="t" cx="${x + w / 2}" cy="${y}" r="4.5"/>`
+        + `<circle class="port" data-id="${s.id}" data-f="" data-s="b" cx="${x + w / 2}" cy="${y + H}" r="4.5"/>`;
     }
-    const add = `<g class="addrow" data-id="${s.id}"><rect x="${x + w / 2 - 11}" y="${y + H + 6}" width="22" height="18" rx="9" fill="#2d7ff9"/>`
-      + text(x + w / 2, y + H + 15, '+', 'text-anchor="middle" font-size="15" font-weight="700" fill="#fff"') + '<title>Zeile hinzufügen</title></g>';
+    const add = `<g class="addrow" data-id="${s.id}"><rect x="${x}" y="${y + H + 6}" width="22" height="18" rx="9" fill="#2d7ff9"/>`
+      + text(x + 11, y + H + 15, '+', 'text-anchor="middle" font-size="15" font-weight="700" fill="#fff"') + '<title>Zeile hinzufügen</title></g>';
     return o + (on ? sel(s, H) + add : '') + '</g>';
   }
 
@@ -83,7 +115,7 @@ window.ERD = {};
     const c = on ? '#2d7ff9' : '#3c4752';
     let o = `<g class="rel${on ? ' on' : ''}" data-id="${r.id}" stroke="${c}" stroke-width="1.5" fill="none">`
       + (exp ? '' : `<path class="hit" d="${R.d}" stroke="transparent" stroke-width="12"/>`)
-      + `<path d="${R.d}"/>` + E.marker(R.xa, R.ya, R.sa, r.ca) + E.marker(R.xb, R.yb, R.sb, r.cb);
+      + `<path d="${R.d}"/>` + E.marker(R.a.x, R.a.y, R.a.dx, R.a.dy, r.ca) + E.marker(R.b.x, R.b.y, R.b.dx, R.b.dy, r.cb);
     if (r.label) {
       const lw = r.label.length * 7 + 12;
       o += `<rect x="${R.mx - lw / 2}" y="${R.my - 10}" width="${lw}" height="20" rx="3" fill="#fff" stroke="none"/>`
@@ -137,7 +169,7 @@ window.ERD = {};
       out.shapes.push(b);
     }
     const ents = new Set(out.shapes.filter(s => s.type === 'entity').map(s => s.id));
-    const end = x => ({ e: x.e, f: x.f == null || x.f === '' ? null : String(x.f) });
+    const end = x => Object.assign({ e: x.e, f: x.f == null || x.f === '' ? null : String(x.f) }, x.s === 't' || x.s === 'b' ? { s: x.s } : {});
     for (const r of Array.isArray(d.rels) ? d.rels : []) {
       if (!r || !r.a || !r.b || !ents.has(r.a.e) || !ents.has(r.b.e)) continue;
       out.rels.push({ id: idOk(r.id), a: end(r.a), b: end(r.b), ca: CARD.includes(r.ca) ? r.ca : 'only',

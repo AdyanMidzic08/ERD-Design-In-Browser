@@ -137,7 +137,7 @@
     const add = t.closest('.addrow'), port = t.closest('.port'), rz = t.closest('.rz'), sh = t.closest('.shape'), rel = t.closest('.rel');
     if (add) { drag = { type: 'addrow', s: find(add.dataset.id) }; return; } // erst bei pointerup, sonst klaut mousedown den Fokus
     if (port) {
-      drag = { type: 'link', from: { e: port.dataset.id, f: port.dataset.f || null }, x0: +port.getAttribute('cx'), y0: +port.getAttribute('cy') };
+      drag = { type: 'link', from: Object.assign({ e: port.dataset.id, f: port.dataset.f || null }, port.dataset.s ? { s: port.dataset.s } : {}), x0: +port.getAttribute('cx'), y0: +port.getAttribute('cy') };
     } else if (rz) {
       const s = find(rz.dataset.id);
       drag = { type: 'resize', s, p, w0: s.w, h0: s.h };
@@ -189,11 +189,19 @@
     else if (d.moved) changed();
     else if (d.type === 'box') renderProps();
     else if (d.type === 'link') {
-      const p = world(e), t = hitShape(p);
+      const p = world(e), el = document.elementFromPoint(e.clientX, e.clientY), tp = el && el.closest('.port'), t = tp ? find(tp.dataset.id) : hitShape(p);
       if (!t || t.type !== 'entity') return;
-      const i = p.y < t.y + E.HEAD ? -1 : Math.floor((p.y - t.y - E.HEAD) / E.ROW);
+      let to;
+      if (tp) to = Object.assign({ e: t.id, f: tp.dataset.f || null }, tp.dataset.s ? { s: tp.dataset.s } : {}); // genau auf einem Punkt losgelassen
+      else if (d.from.s) { // von oben/unten gestartet -> Ziel ebenfalls oben/unten, der Starttabelle zugewandt
+        const F = find(d.from.e);
+        to = { e: t.id, f: null, s: t.y + E.h(t) / 2 > F.y + E.h(F) / 2 ? 't' : 'b' };
+      } else {
+        const i = p.y < t.y + E.HEAD ? -1 : Math.floor((p.y - t.y - E.HEAD) / E.ROW);
+        to = { e: t.id, f: t.fields[i] ? t.fields[i].id : null };
+      }
       snap();
-      const r = { id: E.uid(), a: d.from, b: { e: t.id, f: t.fields[i] ? t.fields[i].id : null }, ca: 'only', cb: 'zeroMany', label: '' };
+      const r = { id: E.uid(), a: d.from, b: to, ca: 'only', cb: 'zeroMany', label: '' };
       doc.rels.push(r); sel = new Set([r.id]); render(); changed();
     }
   });
@@ -362,7 +370,7 @@
   const swatches = cur => `<div class="sw">${COLORS.map(c => `<button data-pact="color" data-c="${c}" style="background:${c}" class="${c === cur ? 'on' : ''}" title="${c}"></button>`).join('')}</div>`;
   const opts = (list, cur) => list.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('');
   const legend = () => E.CARDS.filter(c => c[0] !== 'none').map(([k, l]) =>
-    `<div class="lg"><svg width="70" height="22" stroke="#3c4752" stroke-width="1.5" fill="none"><path d="M2,11H68"/><path d="M68,3V19" stroke="#6b7785"/>${E.marker(68, 11, -1, k)}</svg>${l}</div>`).join('');
+    `<div class="lg"><svg width="70" height="22" stroke="#3c4752" stroke-width="1.5" fill="none"><path d="M2,11H68"/><path d="M68,3V19" stroke="#6b7785"/>${E.marker(68, 11, -1, 0, k)}</svg>${l}</div>`).join('');
 
   function renderProps() {
     const items = [...sel].map(find).filter(Boolean);

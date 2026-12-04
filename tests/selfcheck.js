@@ -15,7 +15,23 @@ const doc = E.clean({
 assert.strictEqual(doc.rels.length, 1, 'Beziehung zu fehlender Tabelle wird verworfen');
 
 const R = E.route(Object.fromEntries(doc.shapes.map(s => [s.id, s])), doc.rels[0]);
-assert.deepStrictEqual([R.xa, R.sa, R.xb, R.sb], [240, 1, 400, -1], 'Route rechts -> links');
+assert.deepStrictEqual([R.a.x, R.a.dx, R.b.x, R.b.dx], [240, 1, 400, -1], 'Route rechts -> links');
+
+// Oben/unten-Anschlüsse: jede Kombination muss rechtwinklig sein und am Tabellenrand beginnen/enden.
+const T = (id, x, y) => ({ id, type: 'entity', x, y, w: 200, name: id, color: '#dbe7fb', fields: [{ id: id + 'f', key: 'PK', name: 'id', type: 'INT' }] });
+for (const [bx, by] of [[0, 300], [400, 300], [-400, -300], [500, 0], [50, 60]]) {
+  for (const sa of [undefined, 't', 'b']) for (const sb of [undefined, 't', 'b']) {
+    const A = T('A', 0, 0), B = T('B', bx, by), by2 = { A, B };
+    const r = E.clean({ shapes: [A, B], rels: [{ a: { e: 'A', f: 'Af', s: sa }, b: { e: 'B', s: sb } }] }).rels[0];
+    const R2 = E.route(by2, r), pts = R2.d.slice(1).split('L').map(q => q.split(',').map(Number));
+    pts.slice(1).forEach((q, i) => assert(q[0] === pts[i][0] || q[1] === pts[i][1], `rechtwinklig ${sa}/${sb} @${bx},${by}`));
+    const onEdge = (S, [x, y]) => (x === S.x || x === S.x + S.w) && y >= S.y && y <= S.y + E.h(S) || (y === S.y || y === S.y + E.h(S)) && x >= S.x && x <= S.x + S.w;
+    assert(onEdge(A, pts[0]) && onEdge(B, pts.at(-1)), `Enden am Rand ${sa}/${sb}`);
+    if (sa) assert.deepStrictEqual([R2.a.x, R2.a.dy], [100, sa === 't' ? -1 : 1]);
+  }
+}
+const vb = E.route({ A: T('A', 0, 0), B: T('B', 0, 300) }, { a: { e: 'A', s: 'b' }, b: { e: 'B', s: 't' } });
+assert.strictEqual(vb.d, 'M100,60L100,180L100,300', 'unten -> oben gerade nach unten');
 
 const sql = E.sql(doc);
 assert.match(sql, /CREATE TABLE Klasse \(\n  klasse_id INT,\n  PRIMARY KEY \(klasse_id\)\n\);/);
