@@ -51,7 +51,7 @@ const Store = {
   };
 
   // ---------- Menüs ----------
-  E.closeMenus = () => document.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open'));
+  E.closeMenus = () => { document.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open')); E.closeCtx && E.closeCtx(); };
   document.addEventListener('click', e => {
     const mb = e.target.closest('.menu > button');
     if (mb) {

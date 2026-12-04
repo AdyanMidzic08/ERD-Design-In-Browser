@@ -6,6 +6,7 @@
   const KEYS = ['', 'PK', 'FK', 'PK, FK', 'UQ'];
   let doc = null, sel = new Set(), undo = [], redo = [], clip = null, drag = null, space = false, saveT = 0, pend = false, editing = null, last = null;
 
+  const esc = E.esc;
   const find = id => doc.shapes.find(s => s.id === id) || doc.rels.find(r => r.id === id);
   const g10 = n => Math.round(n / 10) * 10;
   const world = e => { const r = svg.getBoundingClientRect(), v = doc.view; return { x: (e.clientX - r.left - v.x) / v.z, y: (e.clientY - r.top - v.y) / v.z }; };
@@ -117,10 +118,11 @@
     const p = world(e), t = e.target;
     svg.setPointerCapture(e.pointerId);
     if (e.button === 1 || e.button === 2 || space) {
-      drag = { type: 'pan', sx: e.clientX, sy: e.clientY, vx: doc.view.x, vy: doc.view.y };
+      drag = { type: 'pan', right: e.button === 2, sx: e.clientX, sy: e.clientY, vx: doc.view.x, vy: doc.view.y };
       wrap.classList.add('panning'); return;
     }
-    const port = t.closest('.port'), rz = t.closest('.rz'), sh = t.closest('.shape'), rel = t.closest('.rel');
+    const add = t.closest('.addrow'), port = t.closest('.port'), rz = t.closest('.rz'), sh = t.closest('.shape'), rel = t.closest('.rel');
+    if (add) { drag = { type: 'addrow', s: find(add.dataset.id) }; return; } // erst bei pointerup, sonst klaut mousedown den Fokus
     if (port) {
       drag = { type: 'link', from: { e: port.dataset.id, f: port.dataset.f || null }, x0: +port.getAttribute('cx'), y0: +port.getAttribute('cy') };
     } else if (rz) {
@@ -143,6 +145,7 @@
     if (!drag) return;
     const p = world(e);
     if (drag.type === 'pan') {
+      if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 3) drag.panned = true;
       doc.view.x = drag.vx + e.clientX - drag.sx; doc.view.y = drag.vy + e.clientY - drag.sy; applyView();
     } else if (drag.type === 'move' || drag.type === 'resize') {
       const dx = p.x - drag.p.x, dy = p.y - drag.p.y;
@@ -168,7 +171,8 @@
     const now = Date.now(), dbl = last && now - last.t < 400 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 6;
     last = dbl ? null : { t: now, x: e.clientX, y: e.clientY };
     if (dbl && !d.moved && (d.type === 'move' || d.type === 'box')) { if (d.type === 'box') renderProps(); return onDbl(e); }
-    if (d.type === 'pan') changed();
+    if (d.type === 'addrow') return insertRow(d.s, d.s.fields.length);
+    if (d.type === 'pan') { if (d.right && !d.panned) openCtx(e); else changed(); }
     else if (d.moved) changed();
     else if (d.type === 'box') renderProps();
     else if (d.type === 'link') {
@@ -258,7 +262,7 @@
       : { delete: 'del', backspace: 'del' };
     if (map[k]) { e.preventDefault(); acts[map[k]](); return; }
     if (k === ' ') { e.preventDefault(); space = true; wrap.classList.add('pan'); }
-    else if (k === 'escape') { sel.clear(); render(); }
+    else if (k === 'escape') { E.closeMenus(); sel.clear(); render(); }
     else if (k.startsWith('arrow') && sel.size) {
       e.preventDefault(); snap();
       const st = e.shiftKey ? 50 : 10, dx = { arrowleft: -st, arrowright: st }[k] || 0, dy = { arrowup: -st, arrowdown: st }[k] || 0;
@@ -270,8 +274,78 @@
 
   $('#docTitle').addEventListener('input', e => { doc.name = e.target.value; changed(); });
 
+  // ---------- Zeilen-Helfer + Rechtsklick-Menü ----------
+  function mutate(fn) { snap(); fn(); render(); changed(); }
+  function insertRow(s, i) {
+    mutate(() => s.fields.splice(i, 0, field('', '', 'VARCHAR(50)')));
+    sel = new Set([s.id]); render();
+    editCell(s, i, 'name');
+  }
+  const ctx = document.createElement('div');
+  ctx.className = 'drop ctx'; ctx.hidden = true; document.body.appendChild(ctx);
+  E.closeCtx = () => { ctx.hidden = true; };
+  ctx.addEventListener('click', e => { const b = e.target.closest('button'); if (b && ctx.fns[b.dataset.n]) { ctx.hidden = true; ctx.fns[b.dataset.n](); } });
+
+  function openCtx(e) {
+    const p = world(e), el = document.elementFromPoint(e.clientX, e.clientY), relEl = el && el.closest('.rel'), s = !relEl && hitShape(p);
+    const items = [], it = (label, fn, kbd) => items.push([label, fn, kbd]), sep = () => items.push(null);
+    if (relEl) {
+      const r = find(relEl.dataset.id); sel = new Set([r.id]); render();
+      const card = (a, b) => () => mutate(() => { r.ca = a; r.cb = b; });
+      it('1 : n  (eins zu viele)', card('only', 'zeroMany'));
+      it('1 : 1  (eins zu eins)', card('only', 'zeroOne'));
+      it('n : m  (viele zu viele)', card('zeroMany', 'zeroMany'));
+      sep();
+      it('Beschriftung bearbeiten', () => { const R = E.route(Object.fromEntries(doc.shapes.map(x => [x.id, x])), r); startEdit(r, 'label', { x: R.mx - 70, y: R.my - 12, w: 140, h: 24 }); });
+      it('⇄ Richtung tauschen', () => mutate(() => { [r.a, r.b] = [r.b, r.a]; [r.ca, r.cb] = [r.cb, r.ca]; }));
+      sep(); it('Beziehung löschen', delSel, 'Entf');
+    } else if (s) {
+      if (!sel.has(s.id)) { sel = new Set([s.id]); render(); }
+      if (s.type === 'entity') {
+        const i = p.y < s.y + E.HEAD ? -1 : Math.min(s.fields.length - 1, Math.floor((p.y - s.y - E.HEAD) / E.ROW)), f = s.fields[i];
+        if (f) {
+          const move = d => () => mutate(() => s.fields.splice(i + d, 0, s.fields.splice(i, 1)[0]));
+          const key = k => () => mutate(() => { f.key = k; });
+          it(`Zeile „${f.name || '…'}“ bearbeiten`, () => editCell(s, i, 'name'));
+          it('Zeile darüber einfügen', () => insertRow(s, i));
+          it('Zeile darunter einfügen', () => insertRow(s, i + 1));
+          it('Zeile duplizieren', () => mutate(() => s.fields.splice(i + 1, 0, Object.assign({}, f, { id: E.uid() }))));
+          it('Zeile löschen', () => mutate(() => s.fields.splice(i, 1)));
+          sep();
+          it('Als Primärschlüssel (PK)', key('PK')); it('Als Fremdschlüssel (FK)', key('FK'));
+          it('Als PK und FK', key('PK, FK')); it('Schlüssel entfernen', key(''));
+          sep();
+          if (i > 0) it('Zeile nach oben', move(-1));
+          if (i < s.fields.length - 1) it('Zeile nach unten', move(1));
+          if (i > 0 || i < s.fields.length - 1) sep();
+        } else {
+          it('Tabelle umbenennen', () => editCell(s, -1));
+          it('Zeile oben einfügen', () => insertRow(s, 0));
+        }
+        it('Zeile am Ende hinzufügen', () => insertRow(s, s.fields.length));
+        if (s.fields.length) it('Alle Zeilen löschen', () => mutate(() => { s.fields = []; }));
+      } else it('Text bearbeiten', () => startEdit(s, 'text', { x: s.x, y: s.y, w: s.w, h: s.h }, true));
+      sep();
+      it('Kopieren', acts.copy, '⌘C'); it('Duplizieren', acts.dup, '⌘D');
+      it('Nach vorne bringen', () => mutate(() => { doc.shapes = doc.shapes.filter(x => !sel.has(x.id)).concat(doc.shapes.filter(x => sel.has(x.id))); }));
+      it('Nach hinten senden', () => mutate(() => { doc.shapes = doc.shapes.filter(x => sel.has(x.id)).concat(doc.shapes.filter(x => !sel.has(x.id))); }));
+      sep(); it(sel.size > 1 ? `${sel.size} Elemente löschen` : (s.type === 'entity' ? 'Tabelle löschen' : 'Notiz löschen'), delSel, 'Entf');
+    } else {
+      it('Entität hier einfügen', () => addShape('entity', p));
+      it('Entität mit Attributen hier einfügen', () => addShape('entity3', p));
+      it('Notiz hier einfügen', () => addShape('note', p));
+      if (clip) { sep(); it('Einfügen', acts.paste, '⌘V'); }
+      sep(); it('Alles auswählen', acts.all, '⌘A'); it('An Fenster anpassen', fit, '⌘0');
+    }
+    ctx.fns = items.map(x => x && x[1]);
+    ctx.innerHTML = items.map((x, n) => x ? `<button data-n="${n}"${/löschen/i.test(x[0]) ? ' class="danger"' : ''}>${esc(x[0])}${x[2] ? `<kbd>${x[2]}</kbd>` : ''}</button>` : '<hr>').join('');
+    ctx.hidden = false;
+    const W = ctx.offsetWidth, H = ctx.offsetHeight;
+    ctx.style.left = Math.min(e.clientX, innerWidth - W - 6) + 'px';
+    ctx.style.top = Math.min(e.clientY, innerHeight - H - 6) + 'px';
+  }
+
   // ---------- Eigenschaften-Panel ----------
-  const esc = E.esc;
   const swatches = cur => `<div class="sw">${COLORS.map(c => `<button data-pact="color" data-c="${c}" style="background:${c}" class="${c === cur ? 'on' : ''}" title="${c}"></button>`).join('')}</div>`;
   const opts = (list, cur) => list.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('');
   const legend = () => E.CARDS.filter(c => c[0] !== 'none').map(([k, l]) =>

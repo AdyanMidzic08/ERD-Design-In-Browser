@@ -11,7 +11,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 input, select, textarea { font: inherit; color: inherit; }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
-kbd { font: 11px/1 inherit; color: var(--muted); margin-left: auto; padding-left: 24px; }
+kbd { font-family: inherit; font-size: 11px; color: var(--muted); margin-left: auto; padding-left: 24px; }
 
 /* ===== Übersicht ===== */
 #dash { height: 100%; overflow: auto; background: var(--bg); }
@@ -121,3 +121,9 @@ kbd { font: 11px/1 inherit; color: var(--muted); margin-left: auto; padding-left
 .tips { padding-left: 18px; margin: 0; font-size: 12px; color: var(--muted); }
 .tips li { margin-bottom: 6px; }
 .tips kbd { margin: 0; padding: 0; color: var(--ink); }
+
+/* ===== Rechtsklick-Menü + Zeile-hinzufügen ===== */
+.drop.ctx { display: block; position: fixed; z-index: 50; min-width: 250px; max-height: calc(100vh - 12px); overflow: auto; }
+.drop button.danger { color: #c0392b; }
+.addrow { cursor: pointer; }
+.addrow:hover rect { fill: #1a66d6; }

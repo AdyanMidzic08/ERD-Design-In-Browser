@@ -60,7 +60,9 @@ window.ERD = {};
           + `<circle class="port" data-id="${s.id}" data-f="${f}" cx="${x + w}" cy="${cy}" r="4.5"/>`;
       }
     }
-    return o + (on ? sel(s, H) : '') + '</g>';
+    const add = `<g class="addrow" data-id="${s.id}"><rect x="${x + w / 2 - 11}" y="${y + H + 6}" width="22" height="18" rx="9" fill="#2d7ff9"/>`
+      + text(x + w / 2, y + H + 15, '+', 'text-anchor="middle" font-size="15" font-weight="700" fill="#fff"') + '<title>Zeile hinzufügen</title></g>';
+    return o + (on ? sel(s, H) + add : '') + '</g>';
   }
 
   function note(s, on) {
