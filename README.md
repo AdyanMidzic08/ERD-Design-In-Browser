@@ -4,6 +4,8 @@ A browser-based ERD editor for practicing database design: draw tables, connect 
 
 **Live:** https://adyanmidzic08.github.io/ERD-Design-In-Browser/
 
+![Screenshot of the ERD editor](docs/screenshot.png)
+
 > **Note:** This project is vibe-coded. It was built with AI assistance (Claude) as a learning tool for my DBI classes. Expect rough edges.
 
 ## Features
