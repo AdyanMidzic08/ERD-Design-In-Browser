@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff8a3d"/>
+      <stop offset="1" stop-color="#e0560f"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <!-- Tabelle links -->
+  <rect x="14" y="22" width="42" height="50" rx="5" fill="#fff"/>
+  <rect x="14" y="22" width="42" height="13" rx="5" fill="#ffd9bf"/>
+  <rect x="14" y="30" width="42" height="5" fill="#ffd9bf"/>
+  <path d="M20 46H38M20 56H46M20 65H34" stroke="#f26b21" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+  <!-- Tabelle rechts -->
+  <rect x="76" y="56" width="40" height="50" rx="5" fill="#fff"/>
+  <rect x="76" y="56" width="40" height="13" rx="5" fill="#ffd9bf"/>
+  <rect x="76" y="64" width="40" height="5" fill="#ffd9bf"/>
+  <path d="M82 80H98M82 90H106M82 99H95" stroke="#f26b21" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+  <!-- Beziehung: genau eins -> viele (Krähenfuß) -->
+  <g stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M56 46H63V84H76"/>
+    <path d="M59.5 40V52"/>
+    <path d="M76 77L68 84M76 91L68 84"/>
+  </g>
+</svg>

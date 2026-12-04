@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/icon.svg" width="112" alt="ERD-Design-In-Browser icon">
+</p>
+
 # ERD-Design-In-Browser
 
 A browser-based ERD editor for practicing database design: draw tables, connect them with crow's foot relationships and export the result as PNG, PDF, SVG, SQL or JSON.
