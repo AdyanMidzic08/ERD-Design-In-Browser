@@ -63,7 +63,15 @@ kbd { font-family: inherit; font-size: 11px; color: var(--muted); margin-left: a
 
 .main { flex: 1; display: flex; min-height: 0; }
 .lib { width: 230px; background: #fff; border-right: 1px solid var(--line); overflow: auto; }
-.lib-head { font-weight: 700; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.panel-head { display: flex; align-items: center; justify-content: space-between; font-weight: 700; padding: 0 8px 0 14px; height: 44px; flex: none; border-bottom: 1px solid var(--line); }
+.pbtn { border: 0; background: none; width: 28px; height: 28px; border-radius: 6px; font-size: 15px; color: var(--muted); }
+.pbtn:hover { background: #eef1f4; color: var(--ink); }
+.main.no-lib .lib, .main.no-props .side-r { display: none; }
+.edge-tab { position: absolute; top: 12px; z-index: 4; display: none; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 15px; background: #fff; font-size: 12px; font-weight: 600; color: var(--muted); box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.edge-tab:hover { color: var(--ink); border-color: #c3cad2; }
+.edge-tab.left { left: 12px; }
+.edge-tab.right { right: 12px; }
+.main.no-lib .edge-tab.left, .main.no-props .edge-tab.right { display: block; }
 .lib details { border-bottom: 1px solid var(--line); padding: 0 12px 10px; }
 .lib summary { font-weight: 600; padding: 10px 2px; cursor: pointer; }
 .lib p { margin: 0; }
@@ -92,7 +100,8 @@ kbd { font-family: inherit; font-size: 11px; color: var(--muted); margin-left: a
 #zoomLbl { min-width: 52px; font-size: 12px; }
 
 /* ===== Eigenschaften ===== */
-.props { width: 300px; background: #fff; border-left: 1px solid var(--line); overflow: auto; padding: 4px 14px 20px; }
+.side-r { width: 300px; flex: none; display: flex; flex-direction: column; background: #fff; border-left: 1px solid var(--line); min-height: 0; }
+.props { flex: 1; overflow: auto; padding: 4px 14px 20px; }
 .props h3 { font-size: 13px; margin: 16px 0 8px; }
 .props h3.row { display: flex; justify-content: space-between; align-items: center; }
 .props label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }

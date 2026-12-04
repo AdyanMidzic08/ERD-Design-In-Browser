@@ -106,9 +106,22 @@
     zout: () => { const r = svg.getBoundingClientRect(); zoomAt(1 / 1.2, r.width / 2, r.height / 2); },
     z100: () => { const r = svg.getBoundingClientRect(); zoomAt(1 / doc.view.z, r.width / 2, r.height / 2); },
     fit, grid: () => wrap.classList.toggle('nogrid'),
+    toggleLib: () => setPanels({ lib: !panels.lib }), toggleProps: () => setPanels({ props: !panels.props }),
+    togglePanels: () => { const show = !(panels.lib || panels.props); setPanels({ lib: show, props: show }); },
     addEnt: () => addShape('entity', center()), addEnt3: () => addShape('entity3', center()), addNote: () => addShape('note', center()),
   };
   E.editorAct = a => acts[a] && acts[a]();
+
+  // Seitenleisten ein-/ausklappen; Zustand bleibt über Besuche hinweg erhalten.
+  let panels = { lib: true, props: true };
+  try { Object.assign(panels, JSON.parse(localStorage.getItem('erd:panels') || '{}')); } catch { /* Standard behalten */ }
+  function setPanels(p) {
+    Object.assign(panels, p);
+    $('.main').classList.toggle('no-lib', !panels.lib);
+    $('.main').classList.toggle('no-props', !panels.props);
+    localStorage.setItem('erd:panels', JSON.stringify(panels));
+  }
+  setPanels({});
 
   // ---------- Canvas-Maus ----------
   svg.addEventListener('contextmenu', e => e.preventDefault());
@@ -258,7 +271,7 @@
   document.addEventListener('keydown', e => {
     if (!doc || $('#editor').hidden || e.target.closest('input,textarea,select')) return;
     const m = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
-    const map = m ? { z: e.shiftKey ? 'redo' : 'undo', y: 'redo', d: 'dup', a: 'all', c: 'copy', v: 'paste', '=': 'zin', '+': 'zin', '-': 'zout', '0': 'fit' }
+    const map = m ? { '\\': 'togglePanels', '.': 'togglePanels', z: e.shiftKey ? 'redo' : 'undo', y: 'redo', d: 'dup', a: 'all', c: 'copy', v: 'paste', '=': 'zin', '+': 'zin', '-': 'zout', '0': 'fit' }
       : { delete: 'del', backspace: 'del' };
     if (map[k]) { e.preventDefault(); acts[map[k]](); return; }
     if (k === ' ') { e.preventDefault(); space = true; wrap.classList.add('pan'); }
