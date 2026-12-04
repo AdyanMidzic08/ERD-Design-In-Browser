@@ -35,6 +35,7 @@ Diagrams are stored per browser. To move them between browsers or between the lo
 - Drag from a blue dot on a table's edge to another table to create a relationship
 - Right-click a row, table, relationship or the empty canvas for more options
 - Scroll or hold `Space` and drag to pan. `Cmd/Ctrl` + scroll zooms
+- Collapse the shapes and properties panels with « / » for more canvas space (`Cmd/Ctrl` + `.` toggles both)
 
 ## Test
 

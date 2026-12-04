@@ -75,6 +75,9 @@
           <button data-act="zout">Verkleinern<kbd>⌘−</kbd></button>
           <button data-act="z100">100 %</button>
           <button data-act="fit">An Fenster anpassen<kbd>⌘0</kbd></button>
+          <hr><button data-act="toggleLib">Formen-Leiste ein/aus</button>
+          <button data-act="toggleProps">Eigenschaften ein/aus</button>
+          <button data-act="togglePanels">Beide Leisten ein/aus<kbd>⌘.</kbd></button>
           <hr><button data-act="grid">Raster ein/aus</button>
         </div></div>
         <div class="menu"><button>Einfügen</button><div class="drop">
@@ -107,7 +110,7 @@
 
   <div class="main">
     <aside class="lib">
-      <div class="lib-head">Formen</div>
+      <div class="panel-head">Formen<button class="pbtn" data-act="toggleLib" title="Formen-Leiste einklappen">«</button></div>
       <details open><summary>Entity Relationship</summary>
         <div class="tiles">
           <div class="tile" draggable="true" data-tpl="entity" title="Entität">
@@ -124,6 +127,8 @@
     </aside>
 
     <div id="canvasWrap">
+      <button class="edge-tab left" data-act="toggleLib" title="Formen-Leiste einblenden">» Formen</button>
+      <button class="edge-tab right" data-act="toggleProps" title="Eigenschaften einblenden">Eigenschaften «</button>
       <svg id="canvas">
         <defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#cfd5dc"/></pattern></defs>
         <g id="vp">
@@ -140,7 +145,10 @@
       </div>
     </div>
 
-    <aside class="props" id="props"></aside>
+    <aside class="side-r">
+      <div class="panel-head">Eigenschaften<button class="pbtn" data-act="toggleProps" title="Eigenschaften einklappen">»</button></div>
+      <div class="props" id="props"></div>
+    </aside>
   </div>
 </div>
 
