@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ERD Studio</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ===== Dokumentübersicht ===== -->
+<div id="dash" hidden>
+  <header class="dash-top">
+    <div class="brand"><span class="logo">◆</span> ERD Studio</div>
+    <input id="search" type="search" placeholder="Dokumente durchsuchen">
+  </header>
+  <main class="dash-main">
+    <h2>Neu erstellen</h2>
+    <div class="new-row">
+      <button class="new-card" data-new="blank"><span class="big">+</span>Leeres ERD</button>
+      <button class="new-card" data-new="example"><span class="big">▦</span>Beispiel: Schule</button>
+      <button class="new-card" data-new="import"><span class="big">⇪</span>JSON importieren</button>
+    </div>
+    <h2>Meine Dokumente</h2>
+    <div id="docGrid" class="grid"></div>
+  </main>
+</div>
+
+<!-- ===== Editor ===== -->
+<div id="editor" hidden>
+  <header class="topbar">
+    <button class="logo" data-act="home" title="Zu meinen Dokumenten">◆</button>
+    <div class="titlewrap">
+      <input id="docTitle" spellcheck="false">
+      <nav class="menubar">
+        <div class="menu"><button>Datei</button><div class="drop">
+          <button data-act="new">Neues Dokument</button>
+          <button data-act="home">Meine Dokumente</button>
+          <hr><button data-act="import">JSON importieren…</button>
+          <hr><button data-act="png">Exportieren als PNG</button>
+          <button data-act="svg">Exportieren als SVG</button>
+          <button data-act="sql">Exportieren als SQL</button>
+          <button data-act="json">Exportieren als JSON</button>
+        </div></div>
+        <div class="menu"><button>Bearbeiten</button><div class="drop">
+          <button data-act="undo">Rückgängig<kbd>⌘Z</kbd></button>
+          <button data-act="redo">Wiederholen<kbd>⇧⌘Z</kbd></button>
+          <hr><button data-act="copy">Kopieren<kbd>⌘C</kbd></button>
+          <button data-act="paste">Einfügen<kbd>⌘V</kbd></button>
+          <button data-act="dup">Duplizieren<kbd>⌘D</kbd></button>
+          <button data-act="del">Löschen<kbd>Entf</kbd></button>
+          <hr><button data-act="all">Alles auswählen<kbd>⌘A</kbd></button>
+        </div></div>
+        <div class="menu"><button>Ansicht</button><div class="drop">
+          <button data-act="zin">Vergrößern<kbd>⌘+</kbd></button>
+          <button data-act="zout">Verkleinern<kbd>⌘−</kbd></button>
+          <button data-act="z100">100 %</button>
+          <button data-act="fit">An Fenster anpassen<kbd>⌘0</kbd></button>
+          <hr><button data-act="grid">Raster ein/aus</button>
+        </div></div>
+        <div class="menu"><button>Einfügen</button><div class="drop">
+          <button data-act="addEnt">Entität</button>
+          <button data-act="addEnt3">Entität mit Attributen</button>
+          <button data-act="addNote">Notiz</button>
+        </div></div>
+      </nav>
+    </div>
+    <span id="saveState" class="muted"></span>
+    <div class="menu right"><button class="primary">Exportieren ▾</button><div class="drop">
+      <button data-act="png">PNG-Bild</button>
+      <button data-act="svg">SVG-Vektorgrafik</button>
+      <button data-act="sql">SQL (CREATE TABLE)</button>
+      <button data-act="json">JSON (zum Wiederimportieren)</button>
+    </div></div>
+  </header>
+
+  <div class="toolbar">
+    <button data-act="undo" title="Rückgängig">↶</button>
+    <button data-act="redo" title="Wiederholen">↷</button>
+    <span class="sep"></span>
+    <button data-act="addEnt" title="Entität einfügen">▤ Entität</button>
+    <button data-act="addNote" title="Notiz einfügen">▭ Notiz</button>
+    <span class="sep"></span>
+    <button data-act="dup" title="Duplizieren">⧉</button>
+    <button data-act="del" title="Löschen">🗑</button>
+  </div>
+
+  <div class="main">
+    <aside class="lib">
+      <div class="lib-head">Formen</div>
+      <details open><summary>Entity Relationship</summary>
+        <div class="tiles">
+          <div class="tile" draggable="true" data-tpl="entity" title="Entität">
+            <svg viewBox="0 0 60 40"><rect x="5" y="5" width="50" height="30" fill="#fff" stroke="#6b7785"/><rect x="5" y="5" width="50" height="10" fill="#dbe7fb" stroke="#6b7785"/></svg><span>Entität</span></div>
+          <div class="tile" draggable="true" data-tpl="entity3" title="Entität mit Attributen">
+            <svg viewBox="0 0 60 40"><rect x="5" y="3" width="50" height="34" fill="#fff" stroke="#6b7785"/><rect x="5" y="3" width="50" height="9" fill="#dbe7fb" stroke="#6b7785"/><path d="M5 20H55M5 28H55M15 12V37" stroke="#c5ccd3"/></svg><span>Entität +</span></div>
+          <div class="tile" draggable="true" data-tpl="note" title="Notiz">
+            <svg viewBox="0 0 60 40"><rect x="8" y="6" width="44" height="28" fill="#fff4b8" stroke="#d8bf55"/></svg><span>Notiz</span></div>
+        </div>
+      </details>
+      <details open><summary>Kurzanleitung</summary>
+        <p class="muted small">Tabelle anklicken → rechts Attribute bearbeiten. Über die blauen Punkte am Tabellenrand ziehst du Beziehungen. Rechtsklick- oder Leertaste-Ziehen verschiebt die Ansicht.</p>
+      </details>
+    </aside>
+
+    <div id="canvasWrap">
+      <svg id="canvas">
+        <defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#cfd5dc"/></pattern></defs>
+        <g id="vp">
+          <rect class="gridbg" x="-50000" y="-50000" width="100000" height="100000" fill="url(#grid)"/>
+          <g id="scene"></g>
+          <g id="overlay"></g>
+        </g>
+      </svg>
+      <div class="zoombox">
+        <button data-act="zout" title="Verkleinern">−</button>
+        <button data-act="z100" id="zoomLbl" title="Auf 100 %">100%</button>
+        <button data-act="zin" title="Vergrößern">+</button>
+        <button data-act="fit" title="Einpassen">⤢</button>
+      </div>
+    </div>
+
+    <aside class="props" id="props"></aside>
+  </div>
+</div>
+
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+<datalist id="types">
+  <option>INT</option><option>INTEGER</option><option>BIGINT</option><option>SERIAL</option><option>SMALLINT</option>
+  <option>VARCHAR(50)</option><option>VARCHAR(255)</option><option>VARCHAR2(50)</option><option>CHAR(4)</option><option>TEXT</option>
+  <option>DATE</option><option>DATETIME</option><option>TIMESTAMP</option><option>TIME</option>
+  <option>BOOLEAN</option><option>DECIMAL(10,2)</option><option>NUMBER(10)</option><option>FLOAT</option><option>BLOB</option>
+</datalist>
+
+<script src="js/render.js"></script>
+<script src="js/export.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
