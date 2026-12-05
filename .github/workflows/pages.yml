@@ -31,6 +31,7 @@ jobs:
         run: |
           sed -i "s/?v=dev/?v=${GITHUB_SHA::7}/g" index.html
           grep -q "?v=${GITHUB_SHA::7}" index.html
+          echo "{\"v\":\"${GITHUB_SHA::7}\"}" > version.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
