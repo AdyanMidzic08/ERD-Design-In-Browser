@@ -37,6 +37,16 @@ Diagrams are stored per browser. To move them between browsers or between the lo
 - Scroll or hold `Space` and drag to pan. `Cmd/Ctrl` + scroll zooms
 - Collapse the shapes and properties panels with « / » for more canvas space (`Cmd/Ctrl` + `.` toggles both)
 
+## Let Claude draw it (MCP)
+
+`mcp/server.mjs` is a tiny MCP server (Node 18+, no dependencies). Claude calls its `create_erd` tool, and the diagram opens in your browser as a new document in ERD Studio.
+
+```bash
+claude mcp add erd --scope user -- node /path/to/ERD-Design-In-Browser/mcp/server.mjs
+```
+
+Then ask Claude something like *"make me an ERD for a library with books, members and loans"*. The diagram travels inside the link (`#/import/…`), so nothing is uploaded anywhere. Set `ERD_URL` to open a local copy instead of the live site.
+
 ## Test
 
 ```bash
