@@ -1,6 +1,6 @@
 // Ausführen: node tests/selfcheck.js — prüft Rendering, SQL-Export und Import-Bereinigung.
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path');
-const ctx = { window: {}, TextEncoder, Blob }; vm.createContext(ctx);
+const ctx = { window: {}, TextEncoder, TextDecoder, Blob, atob }; vm.createContext(ctx);
 for (const f of ['render.js', 'export.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../js', f), 'utf8'), ctx);
 const E = ctx.window.ERD;
 
@@ -52,6 +52,16 @@ assert.strictEqual(evil.shapes[0].x, 0);
 // Ordner-Zuordnung bleibt erhalten, ungültige Werte werden verworfen.
 assert.strictEqual(E.clean({ folder: 'abc-1' }).folder, 'abc-1');
 assert.strictEqual(E.clean({ folder: '"><x' }).folder, null);
+
+// MCP-Link: was mcp/server.mjs kodiert, liest die App wieder ein (inkl. Umlaute und Auto-Layout).
+import(path.join(__dirname, '../mcp/server.mjs')).then(({ toDoc, linkFor }) => {
+  const link = linkFor(toDoc({ name: 'Schüler', tables: [T('A'), T('B'), T('C'), T('D')].map(t => ({ ...t, x: undefined, y: undefined })),
+    relations: [{ from: { table: 'A', field: 'Af' }, to: { table: 'D', field: 'Df' }, toCard: 'zeroMany' }] }));
+  const d = E.fromLink(link.split('#/import/')[1]);
+  assert.strictEqual(d.name, 'Schüler');
+  assert.deepStrictEqual(Array.from(d.shapes, s => [s.x, s.y > 0]), [[0, false], [360, false], [720, false], [0, true]]);
+  assert.deepStrictEqual([d.rels[0].a.f, d.rels[0].b.e, d.rels[0].cb], ['Af', 'D', 'zeroMany']);
+});
 
 // PDF: jeder xref-Eintrag muss genau auf "n 0 obj" zeigen.
 (async () => {

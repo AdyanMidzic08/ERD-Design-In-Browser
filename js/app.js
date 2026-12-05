@@ -245,6 +245,12 @@ const Folders = {
   // ---------- Routing ----------
   function route() {
     E.flush && E.flush();
+    const imp = location.hash.match(/^#\/import\/([\w-]+)/);
+    if (imp) {
+      try { const d = E.fromLink(imp[1]); Store.save(d); location.replace('#/d/' + d.id); }
+      catch (err) { alert('Link konnte nicht gelesen werden: ' + err.message); location.replace('#'); }
+      return;
+    }
     const m = location.hash.match(/^#\/d\/([\w-]+)/), d = m && Store.get(m[1]), fm = location.hash.match(/^#\/f\/([\w-]+)/);
     cur = fm ? fm[1] : null;
     $('#dash').hidden = !!d; $('#editor').hidden = !d;

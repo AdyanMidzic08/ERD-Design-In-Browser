@@ -88,6 +88,14 @@
   E.exportSQL = doc => E.download(fname(doc) + '.sql', new Blob([E.sql(doc)], { type: 'text/plain' }));
 
   // Liest eine .json-Datei und liefert ein bereinigtes Dokument (neue ID) an cb.
+  // Link-Import (#/import/<base64url-JSON>), erzeugt z. B. vom MCP-Server in mcp/server.mjs.
+  E.fromLink = b64 => {
+    const bin = atob(b64.replace(/-/g, '+').replace(/_/g, '/'));
+    const d = E.clean(JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)))));
+    d.id = E.uid(); d.updated = Date.now();
+    return d;
+  };
+
   E.importJSON = (file, cb) => {
     const rd = new FileReader();
     rd.onload = () => {
