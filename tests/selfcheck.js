@@ -43,6 +43,11 @@ const sql = E.sql(doc);
 assert.match(sql, /CREATE TABLE Klasse \(\n  klasse_id INT,\n  PRIMARY KEY \(klasse_id\)\n\);/);
 assert.match(sql, /ALTER TABLE Schueler ADD FOREIGN KEY \(klasse_id\) REFERENCES Klasse\(klasse_id\);/);
 
+// Relationenmodell: PK unterstrichen, FK mit ↑; Unterstriche im Namen bleiben.
+assert.strictEqual(E.relModel(doc), 'Klasse(_klasse_id_)\nSchueler(_id_, ↑klasse_id)');
+assert.strictEqual(E.underline('Schueler(_id_, ↑klasse_id)'), 'Schueler(<tspan text-decoration="underline">id</tspan>, ↑klasse_id)');
+assert(E.exportSVG(E.clean({ shapes: [{ type: 'note', text: 'K(_kunde_nr_)' }] })).svg.includes('underline">kunde_nr</tspan>'));
+
 // Bösartiger Import: nichts Unescaptes darf ins SVG gelangen.
 const evil = E.clean({ shapes: [{ id: '"><script>', x: '1" onload="x', color: 'red"/>', name: '<img onerror=1>', fields: [{ name: '<b>' }] }] });
 const svg = E.exportSVG(evil).svg;

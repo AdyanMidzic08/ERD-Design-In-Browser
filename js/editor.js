@@ -50,7 +50,11 @@
   function addShape(tpl, p) {
     snap();
     const n = doc.shapes.filter(s => s.type === 'entity').length + 1;
-    const s = tpl === 'note'
+    const rm = tpl === 'relmodel' && (E.relModel(doc) || 'Tabelle(_id_, name, ↑fremd_id)'), lines = rm ? rm.split('\n') : [];
+    const s = rm
+      ? { id: E.uid(), type: 'note', x: g10(p.x), y: g10(p.y), w: Math.max(200, g10(Math.max(...lines.map(l => l.length)) * 7.5 + 30)),
+        h: Math.max(40, g10(lines.length * 16 + 24)), text: rm, color: '#ffffff' }
+      : tpl === 'note'
       ? { id: E.uid(), type: 'note', x: g10(p.x), y: g10(p.y), w: 200, h: 90, text: 'Notiz', color: '#fff4b8' }
       : { id: E.uid(), type: 'entity', x: g10(p.x), y: g10(p.y), w: 240, name: 'Tabelle' + n, color: COLORS[0],
         fields: tpl === 'entity3'
@@ -110,6 +114,7 @@
     toggleLib: () => setPanels({ lib: !panels.lib }), toggleProps: () => setPanels({ props: !panels.props }),
     togglePanels: () => { const show = !(panels.lib || panels.props); setPanels({ lib: show, props: show }); },
     addEnt: () => addShape('entity', center()), addEnt3: () => addShape('entity3', center()), addNote: () => addShape('note', center()),
+    addRel: () => addShape('relmodel', center()),
   };
   E.editorAct = a => acts[a] && acts[a]();
 
@@ -273,7 +278,7 @@
   wrap.addEventListener('drop', e => {
     e.preventDefault();
     const tpl = e.dataTransfer.getData('text/plain');
-    if (['entity', 'entity3', 'note'].includes(tpl)) { const p = world(e); addShape(tpl, { x: p.x - 100, y: p.y - 20 }); }
+    if (['entity', 'entity3', 'note', 'relmodel'].includes(tpl)) { const p = world(e); addShape(tpl, { x: p.x - 100, y: p.y - 20 }); }
   });
 
   // ---------- Tastatur ----------
@@ -357,6 +362,7 @@
       it('Entität hier einfügen', () => addShape('entity', p));
       it('Entität mit Attributen hier einfügen', () => addShape('entity3', p));
       it('Notiz hier einfügen', () => addShape('note', p));
+      it('Relationenmodell hier einfügen', () => addShape('relmodel', p));
       if (clip) { sep(); it('Einfügen', acts.paste, '⌘V'); }
       sep(); it('Alles auswählen', acts.all, '⌘A'); it('An Fenster anpassen', fit, '⌘0');
     }
@@ -405,6 +411,7 @@
     }
     if (s.type === 'note') {
       props.innerHTML = `<h3>Notiz</h3><label>Text<textarea data-k="text" rows="6">${esc(s.text)}</textarea></label>
+        <p class="muted small">_Name_ wird unterstrichen (Primärschlüssel), ↑Name markiert Fremdschlüssel.</p>
         <label>Farbe</label>${swatches(s.color)}<button class="danger" data-pact="del">Notiz löschen</button>`;
       return;
     }

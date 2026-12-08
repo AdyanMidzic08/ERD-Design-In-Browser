@@ -102,9 +102,16 @@ window.ERD = {};
     return `<g class="shape note${on ? ' on' : ''}" data-id="${s.id}">`
       + `<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" fill="${s.color}" stroke="#d8bf55"/>`
       + `<text x="${s.x + 10}" y="${s.y + 8}" font-size="13" fill="#3d3a2a">`
-      + lines.map(l => `<tspan x="${s.x + 10}" dy="16">${E.esc(fit(l, s.w - 20, 7))}</tspan>`).join('')
+      + lines.map(l => `<tspan x="${s.x + 10}" dy="16">${E.underline(E.esc(fit(l, s.w - 20, 7)))}</tspan>`).join('')
       + '</text>' + (on ? sel(s, s.h) : '') + '</g>';
   }
+
+  // _Name_ in Notizen wird unterstrichen (Primärschlüssel im Relationenmodell); name_mit_unterstrich bleibt unberührt.
+  E.underline = t => t.replace(/(^|[\s(,;])_(.+?)_(?=[\s),;]|$)/g, '$1<tspan text-decoration="underline">$2</tspan>');
+
+  // Relationenmodell aus dem ERD: Tabelle(_PK_, Attribut, ↑FK)
+  E.relModel = doc => doc.shapes.filter(s => s.type === 'entity').map(s => `${s.name || 'Tabelle'}(${s.fields.map(f =>
+    (/FK/i.test(f.key) ? '↑' : '') + (/PK/i.test(f.key) ? `_${f.name}_` : f.name)).join(', ')})`).join('\n');
 
   const sel = (s, H) => `<rect class="selbox" x="${s.x - 3}" y="${s.y - 3}" width="${s.w + 6}" height="${H + 6}" fill="none" stroke="#2d7ff9" stroke-width="1.5"/>`
     + `<rect class="rz" data-id="${s.id}" x="${s.x + s.w - 1}" y="${s.y + H - 1}" width="8" height="8" fill="#fff" stroke="#2d7ff9" stroke-width="1.5"/>`;
